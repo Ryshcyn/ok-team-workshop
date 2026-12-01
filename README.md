@@ -50,8 +50,7 @@
 1. 到 **Releases** 下载 `ok-team-workshop-<版本>.zip`。
 2. 完全退出 OK-WW。
 3. 解压到 `ok-ww\data\apps\ok-ww\working\ok_import\`。1.1.3 起的 zip 内已有一层 `ok_team_workshop\`，
-   解压后应得到 `ok_import\ok_team_workshop\manifest.json`；旧包没有这一层，就先自己新建
-   `ok_team_workshop` 目录再解压进去。
+   解压后应得到 `ok_import\ok_team_workshop\manifest.json`；
 4. 确认 `manifest.json` 和 `WorkshopTab.py` 在同一层，且目录名正好是 `ok_team_workshop`（下划线）。
 5. 启动 OK-WW，左侧应出现「队伍工坊」。
 6. 后续更新在工坊页面即可
