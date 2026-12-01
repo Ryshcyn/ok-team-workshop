@@ -15,6 +15,7 @@ import functools
 import json
 import re
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -34,6 +35,10 @@ EXTRAS_END = '# <<< ok-workshop extras'
 LOCAL_FILES = (
     'TeamCodeCompat.py', 'WorkshopExtras.py', 'vendor/CustomCharLoader.py', 'LOCAL_PATCH.md',
 )
+ATOM_FEED = 'https://github.com/{repository}/releases.atom'
+EXPANDED_ASSETS = 'https://github.com/{repository}/releases/expanded_assets/{tag}'
+RELEASES_PAGE = 'https://github.com/{repository}/releases'
+FALLBACK_REPOSITORY = 'Ryshcyn/ok-team-workshop'
 PLUGIN_DIR = Path(__file__).resolve().parent
 PLUGIN_NAMESPACE = PLUGIN_DIR.name
 
@@ -44,6 +49,84 @@ def plugin_version():
         return str(manifest.get('version') or '')
     except (OSError, ValueError, TypeError):
         return ''
+
+
+def _repository():
+    from ok.core.plugins import read_plugin_source
+    source = read_plugin_source(PLUGIN_DIR) or {}
+    return source.get('repository') or FALLBACK_REPOSITORY
+
+
+def _is_rate_limited(error):
+    """GitHub answers the anonymous releases call with 403 once its quota is gone."""
+    status = getattr(getattr(error, 'response', None), 'status_code', None)
+    if status is not None and status not in (403, 429):
+        return False
+    message = str(error).lower()
+    return 'rate limit' in message or 'rate_limit' in message or 'api rate limit' in message
+
+
+def _rate_limit_hint(error):
+    headers = getattr(getattr(error, 'response', None), 'headers', None) or {}
+    reset = headers.get('X-RateLimit-Reset') or headers.get('x-ratelimit-reset')
+    if isinstance(reset, str) and reset.isdigit():
+        minutes = max(1, (int(reset) - int(time.time()) + 59) // 60)
+        return f'GitHub 接口限流，约 {minutes} 分钟后恢复'
+    return 'GitHub 接口限流，请稍后再试'
+
+
+def _failure_message(error):
+    """Turn the raw requests error into something a user can act on."""
+    if _is_rate_limited(error):
+        return f'{_rate_limit_hint(error)}；也可以手动下载 {RELEASES_PAGE.format(repository=_repository())}'
+    return str(error)
+
+
+def _fetch_text(url):
+    from urllib.request import Request, urlopen
+    request = Request(url, headers={'User-Agent': f'ok-team-workshop/{plugin_version() or "0"}'})
+    with urlopen(request, timeout=20) as response:
+        return response.read().decode('utf-8', 'replace')
+
+
+def _release_tags(text):
+    return list(dict.fromkeys(re.findall(r'/releases/tag/([^"\'<>\s]+)', text)))
+
+
+def _stable_tag(tags):
+    for tag in tags:
+        if re.search(r'(?i)(alpha|beta|rc|dev|preview|pre)', tag):
+            continue
+        return tag
+    return None
+
+
+def _release_zip_names(text):
+    names = re.findall(r'/releases/download/[^"\']*?/([^"\'/]+)', text)
+    return [name for name in dict.fromkeys(names) if name.lower().endswith('.zip')]
+
+
+def _fallback_asset(repository, installed_version):
+    """Locate the newest release through the public pages instead of the REST API.
+
+    Unauthenticated API calls share a 60-per-hour quota, so a busy day makes the
+    update button fail with a bare 403; the releases feed and the release page
+    carry the same information and are not rate limited.
+    """
+    from ok.core.plugins import newer_plugin_version
+    tags = _release_tags(_fetch_text(ATOM_FEED.format(repository=repository)))
+    tag = _stable_tag(tags)
+    if not tag or not newer_plugin_version(tag, installed_version or '0'):
+        return None
+    names = _release_zip_names(_fetch_text(EXPANDED_ASSETS.format(repository=repository, tag=tag)))
+    if not names:
+        raise ValueError(f'{tag} 没有可下载的 zip 包')
+    return {
+        'name': names[0],
+        'url': f'https://github.com/{repository}/releases/download/{tag}/{names[0]}',
+        'tag': tag,
+        'repository': repository,
+    }
 
 
 def install(tab_cls):
@@ -116,24 +199,33 @@ def _start_update(tab, button, label):
         _check_and_stage(tab)
     except Exception as error:
         logger.error('ok-workshop: plugin update failed', error)
-        _toast(tab, f'更新失败：{error}', error=True)
+        _toast(tab, f'更新失败：{_failure_message(error)}', error=True)
     finally:
         _refresh(button, label)
 
 
 def _check_and_stage(tab):
     from ok.core.plugin_staging import pending_plugin_changes, stage_plugin_update
-    from ok.core.plugins import download_plugin, github_asset_source, plugin_update_assets
+    from ok.core.plugins import (download_plugin, github_asset_source, plugin_update_assets,
+                                 read_plugin_source)
 
     if pending_plugin_changes().get(PLUGIN_NAMESPACE):
         _toast(tab, '已有下载好的更新，重启 ok-ww 生效')
         return
     version = plugin_version()
-    assets = plugin_update_assets({'folder': str(PLUGIN_DIR), 'version': version})
-    if not assets:
+    asset = None
+    try:
+        assets = plugin_update_assets({'folder': str(PLUGIN_DIR), 'version': version})
+        asset = assets[0] if assets else None
+    except Exception as error:
+        source = read_plugin_source(PLUGIN_DIR) or {}
+        if not _is_rate_limited(error) or not source.get('repository'):
+            raise
+        logger.info('ok-workshop: releases API is rate limited, reading the release page instead')
+        asset = _fallback_asset(source['repository'], version)
+    if asset is None:
         _toast(tab, f'已是最新版本 v{version}')
         return
-    asset = assets[0]
     prepared = download_plugin(asset)
     try:
         merged, work_dir = merge_local_build(Path(prepared.path), PLUGIN_DIR)
