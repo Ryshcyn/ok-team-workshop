@@ -165,6 +165,28 @@ def team_state_tooltip(state):
     return translate_ui("Never imported code, skipped by Switch All")
 
 
+_TRADITIONAL_CHINESE_LOCALES = {"zh_HK", "zh_MO", "zh_TW"}
+
+
+def _locale_table(fallbacks, locale_str):
+    """Return the fallback table for ``locale_str``, or None when there is none.
+
+    Mirrors ``ok.util.i18n.get_language_fallbacks``: zh_HK/zh_MO/zh_TW share the
+    zh_TW table, every other zh locale shares zh_CN, and a ``language_REGION``
+    locale falls back to its ``language`` key.
+    """
+    if not locale_str:
+        return None
+    canonical = str(locale_str).replace("-", "_")
+    language = canonical.split("_", 1)[0].lower()
+    if language == "zh":
+        return fallbacks.get("zh_TW" if canonical in _TRADITIONAL_CHINESE_LOCALES else "zh_CN")
+    for key, table in fallbacks.items():
+        if key.lower() in (canonical.lower(), language):
+            return table
+    return None
+
+
 def translate_ui(message):
     from ok import og
     locale_str = ""
@@ -234,6 +256,58 @@ def translate_ui(message):
             "Skipped {count} teams whose current code is not kept as imported code, switch them one by one.": "已跳过 {count} 个当前代码未保存为导入代码的队伍，请逐个切换。",
             "Partially Completed": "部分完成",
             "Workshop data source is unavailable. The original repository is offline and no mirror responded.": "工坊数据源不可用：原仓库已下线，镜像也没有响应。",
+            "All fields are required.": "所有字段都必须填写。",
+            "Ask AI": "问 AI",
+            "Ask AI template copied. Paste it into an AI chatbot.": "已复制 Ask AI 模板，粘贴到 AI 对话窗口即可。",
+            "Character Code": "角色代码",
+            "Choose Export Folder": "选择导出文件夹",
+            "Confirm Import": "确认导入",
+            "Copied": "已复制",
+            "Create Team": "新建队伍",
+            "Create or import a team to edit character code.": "新建或导入队伍后即可编辑角色代码。",
+            "Delete Team": "删除队伍",
+            "Discard unsaved character code changes?": "放弃未保存的角色代码改动？",
+            "Export Current": "导出当前",
+            "Export Selected": "导出选中",
+            "Export Team": "导出队伍",
+            "Import Team": "导入队伍",
+            "Importing will override the local code for this team.": "导入会覆盖该队伍的本地代码。",
+            "Missing Information": "信息不完整",
+            "Name": "名称",
+            "No current team detected.": "没有检测到当前队伍。",
+            "Permanently delete the team {team}?": "永久删除队伍 {team}？",
+            "Reset to Built In": "重置为内置代码",
+            "Save changes before exporting.": "请先保存改动再导出。",
+            "Saved and reloaded": "已保存并重新加载",
+            "Select 3 different characters": "选择 3 个不同的角色",
+            "Team Info": "队伍信息",
+            "Team character code saved and reloaded for the matching team.": "队伍角色代码已保存，并已为匹配的队伍重新加载。",
+            "Team character code saved.": "队伍角色代码已保存。",
+            "Team created.": "队伍已创建。",
+            "Team deleted.": "队伍已删除。",
+            "Team exported to {path}": "队伍已导出到 {path}",
+            "Team imported and reloaded for the matching team.": "队伍已导入，并已为匹配的队伍重新加载。",
+            "Team imported.": "队伍已导入。",
+            "Teams": "队伍",
+            "The archive is for a different team.": "该压缩包属于另一支队伍。",
+            "Unsaved Changes": "未保存的改动",
+            "Unsaved changes": "未保存的改动",
+            "Upload Team": "上传队伍",
+            "Workshop": "工坊",
+            "Workshop Error": "工坊错误",
+            "Workshop archive is too large.": "工坊压缩包过大。",
+            "Workshop download URL is invalid.": "工坊下载地址无效。",
+            "Workshop response is invalid.": "工坊响应无效。",
+            "Workshop response is too large.": "工坊响应过大。",
+            "Workshop returned a different team.": "工坊返回的是另一支队伍。",
+            "Zip files (*.zip)": "ZIP 文件 (*.zip)",
+            "Cancel": "取消",
+            "Error": "错误",
+            "Export": "导出",
+            "Invalid Team Archive": "无效的队伍压缩包",
+            "Reset Character Code": "重置角色代码",
+            "Save": "保存",
+            "Success": "成功",
         },
         "zh_TW": {
             "Search by team, character, author or description...": "搜尋隊伍、角色、作者或說明...",
@@ -287,6 +361,58 @@ def translate_ui(message):
             "Skipped {count} teams whose current code is not kept as imported code, switch them one by one.": "已跳過 {count} 個目前程式碼未儲存為匯入程式碼的隊伍，請逐一切換。",
             "Partially Completed": "部分完成",
             "Workshop data source is unavailable. The original repository is offline and no mirror responded.": "工坊資料來源無法使用：原倉庫已下線，鏡像也沒有回應。",
+            "All fields are required.": "所有欄位都必須填寫。",
+            "Ask AI": "詢問 AI",
+            "Ask AI template copied. Paste it into an AI chatbot.": "已複製 Ask AI 範本，貼到 AI 對話視窗即可。",
+            "Character Code": "角色程式碼",
+            "Choose Export Folder": "選擇匯出資料夾",
+            "Confirm Import": "確認匯入",
+            "Copied": "已複製",
+            "Create Team": "新增隊伍",
+            "Create or import a team to edit character code.": "新增或匯入隊伍後即可編輯角色程式碼。",
+            "Delete Team": "刪除隊伍",
+            "Discard unsaved character code changes?": "放棄未儲存的角色程式碼變更？",
+            "Export Current": "匯出目前",
+            "Export Selected": "匯出選取",
+            "Export Team": "匯出隊伍",
+            "Import Team": "匯入隊伍",
+            "Importing will override the local code for this team.": "匯入會覆寫此隊伍的本機程式碼。",
+            "Missing Information": "資訊不完整",
+            "Name": "名稱",
+            "No current team detected.": "未偵測到目前隊伍。",
+            "Permanently delete the team {team}?": "永久刪除隊伍 {team}？",
+            "Reset to Built In": "重設為內建程式碼",
+            "Save changes before exporting.": "請先儲存變更再匯出。",
+            "Saved and reloaded": "已儲存並重新載入",
+            "Select 3 different characters": "選擇 3 個不同的角色",
+            "Team Info": "隊伍資訊",
+            "Team character code saved and reloaded for the matching team.": "隊伍角色程式碼已儲存，並已為相符的隊伍重新載入。",
+            "Team character code saved.": "隊伍角色程式碼已儲存。",
+            "Team created.": "隊伍已建立。",
+            "Team deleted.": "隊伍已刪除。",
+            "Team exported to {path}": "隊伍已匯出至 {path}",
+            "Team imported and reloaded for the matching team.": "隊伍已匯入，並已為相符的隊伍重新載入。",
+            "Team imported.": "隊伍已匯入。",
+            "Teams": "隊伍",
+            "The archive is for a different team.": "此壓縮檔屬於另一個隊伍。",
+            "Unsaved Changes": "未儲存的變更",
+            "Unsaved changes": "未儲存的變更",
+            "Upload Team": "上傳隊伍",
+            "Workshop": "工作坊",
+            "Workshop Error": "工作坊錯誤",
+            "Workshop archive is too large.": "工作坊壓縮檔過大。",
+            "Workshop download URL is invalid.": "工作坊下載網址無效。",
+            "Workshop response is invalid.": "工作坊回應無效。",
+            "Workshop response is too large.": "工作坊回應過大。",
+            "Workshop returned a different team.": "工作坊回傳的是另一個隊伍。",
+            "Zip files (*.zip)": "ZIP 檔案 (*.zip)",
+            "Cancel": "取消",
+            "Error": "錯誤",
+            "Export": "匯出",
+            "Invalid Team Archive": "無效的隊伍壓縮檔",
+            "Reset Character Code": "重設角色程式碼",
+            "Save": "儲存",
+            "Success": "成功",
         },
         "ja_JP": {
             "Search by team, character, author or description...": "チーム、キャラクター、作者、説明を検索...",
@@ -339,6 +465,59 @@ def translate_ui(message):
             "Keep as Imported Code and Switch": "インポートしたコードとして保存して切り替え",
             "Skipped {count} teams whose current code is not kept as imported code, switch them one by one.": "現在のコードがインポートしたコードとして保存されていない {count} 個のチームをスキップしました。個別に切り替えてください。",
             "Partially Completed": "一部完了",
+            "Workshop data source is unavailable. The original repository is offline and no mirror responded.": "ワークショップのデータソースを利用できません。元のリポジトリはオフラインで、ミラーも応答しませんでした。",
+            "All fields are required.": "すべての項目を入力してください。",
+            "Ask AI": "AIに相談",
+            "Ask AI template copied. Paste it into an AI chatbot.": "Ask AI テンプレートをコピーしました。AI チャットに貼り付けてください。",
+            "Character Code": "キャラクターコード",
+            "Choose Export Folder": "エクスポート先フォルダーを選択",
+            "Confirm Import": "インポートの確認",
+            "Copied": "コピーしました",
+            "Create Team": "チーム作成",
+            "Create or import a team to edit character code.": "チームを作成またはインポートすると、キャラクターコードを編集できます。",
+            "Delete Team": "チーム削除",
+            "Discard unsaved character code changes?": "未保存のキャラクターコードの変更を破棄しますか？",
+            "Export Current": "現在のチームをエクスポート",
+            "Export Selected": "選択項目をエクスポート",
+            "Export Team": "チームをエクスポート",
+            "Import Team": "チームをインポート",
+            "Importing will override the local code for this team.": "インポートすると、このチームのローカルコードが上書きされます。",
+            "Missing Information": "入力不足",
+            "Name": "名前",
+            "No current team detected.": "現在のチームが見つかりません。",
+            "Permanently delete the team {team}?": "チーム {team} を完全に削除しますか？",
+            "Reset to Built In": "組み込みコードに戻す",
+            "Save changes before exporting.": "エクスポートする前に変更を保存してください。",
+            "Saved and reloaded": "保存して再読み込みしました",
+            "Select 3 different characters": "異なる 3 体のキャラクターを選択",
+            "Team Info": "チーム情報",
+            "Team character code saved and reloaded for the matching team.": "チームのキャラクターコードを保存し、該当チーム向けに再読み込みしました。",
+            "Team character code saved.": "チームのキャラクターコードを保存しました。",
+            "Team created.": "チームを作成しました。",
+            "Team deleted.": "チームを削除しました。",
+            "Team exported to {path}": "チームを {path} にエクスポートしました",
+            "Team imported and reloaded for the matching team.": "チームをインポートし、該当チーム向けに再読み込みしました。",
+            "Team imported.": "チームをインポートしました。",
+            "Teams": "チーム",
+            "The archive is for a different team.": "このアーカイブは別のチームのものです。",
+            "Unsaved Changes": "未保存の変更",
+            "Unsaved changes": "未保存の変更",
+            "Upload Team": "チームをアップロード",
+            "Workshop": "ワークショップ",
+            "Workshop Error": "ワークショップのエラー",
+            "Workshop archive is too large.": "ワークショップのアーカイブが大きすぎます。",
+            "Workshop download URL is invalid.": "ワークショップのダウンロード URL が無効です。",
+            "Workshop response is invalid.": "ワークショップの応答が無効です。",
+            "Workshop response is too large.": "ワークショップの応答が大きすぎます。",
+            "Workshop returned a different team.": "ワークショップから別のチームが返されました。",
+            "Zip files (*.zip)": "ZIP ファイル (*.zip)",
+            "Cancel": "キャンセル",
+            "Error": "エラー",
+            "Export": "エクスポート",
+            "Invalid Team Archive": "無効なチームアーカイブ",
+            "Reset Character Code": "キャラクターコードをリセット",
+            "Save": "保存",
+            "Success": "成功",
         },
         "ko_KR": {
             "Search by team, character, author or description...": "파티, 캐릭터, 제작자 또는 설명 검색...",
@@ -391,6 +570,59 @@ def translate_ui(message):
             "Keep as Imported Code and Switch": "가져온 코드로 저장 후 전환",
             "Skipped {count} teams whose current code is not kept as imported code, switch them one by one.": "현재 코드가 가져온 코드로 저장되지 않은 {count}개 팀을 건너뛰었습니다. 하나씩 전환하세요.",
             "Partially Completed": "일부 완료",
+            "Workshop data source is unavailable. The original repository is offline and no mirror responded.": "창작마당 데이터 소스를 사용할 수 없습니다. 원본 저장소가 오프라인이어서 미러도 응답하지 않았습니다.",
+            "All fields are required.": "모든 항목을 입력해야 합니다.",
+            "Ask AI": "AI에게 묻기",
+            "Ask AI template copied. Paste it into an AI chatbot.": "Ask AI 템플릿을 복사했습니다. AI 채팅에 붙여넣으세요.",
+            "Character Code": "캐릭터 코드",
+            "Choose Export Folder": "내보낼 폴더 선택",
+            "Confirm Import": "가져오기 확인",
+            "Copied": "복사됨",
+            "Create Team": "팀 만들기",
+            "Create or import a team to edit character code.": "팀을 만들거나 가져오면 캐릭터 코드를 편집할 수 있습니다.",
+            "Delete Team": "팀 삭제",
+            "Discard unsaved character code changes?": "저장하지 않은 캐릭터 코드 변경 사항을 버릴까요?",
+            "Export Current": "현재 팀 내보내기",
+            "Export Selected": "선택 항목 내보내기",
+            "Export Team": "팀 내보내기",
+            "Import Team": "팀 가져오기",
+            "Importing will override the local code for this team.": "가져오면 이 팀의 로컬 코드를 덮어씁니다.",
+            "Missing Information": "정보 부족",
+            "Name": "이름",
+            "No current team detected.": "현재 팀을 찾을 수 없습니다.",
+            "Permanently delete the team {team}?": "팀 {team}을(를) 완전히 삭제할까요?",
+            "Reset to Built In": "내장 코드로 초기화",
+            "Save changes before exporting.": "내보내기 전에 변경 사항을 저장하세요.",
+            "Saved and reloaded": "저장하고 다시 불러왔습니다",
+            "Select 3 different characters": "서로 다른 캐릭터 3명 선택",
+            "Team Info": "팀 정보",
+            "Team character code saved and reloaded for the matching team.": "팀 캐릭터 코드를 저장하고 해당 팀에 다시 불러왔습니다.",
+            "Team character code saved.": "팀 캐릭터 코드를 저장했습니다.",
+            "Team created.": "팀을 만들었습니다.",
+            "Team deleted.": "팀을 삭제했습니다.",
+            "Team exported to {path}": "팀을 {path}에(으)로 내보냈습니다",
+            "Team imported and reloaded for the matching team.": "팀을 가져오고 해당 팀에 다시 불러왔습니다.",
+            "Team imported.": "팀을 가져왔습니다.",
+            "Teams": "팀",
+            "The archive is for a different team.": "이 압축 파일은 다른 팀의 것입니다.",
+            "Unsaved Changes": "저장하지 않은 변경 사항",
+            "Unsaved changes": "저장하지 않은 변경 사항",
+            "Upload Team": "팀 업로드",
+            "Workshop": "창작마당",
+            "Workshop Error": "창작마당 오류",
+            "Workshop archive is too large.": "창작마당 압축 파일이 너무 큽니다.",
+            "Workshop download URL is invalid.": "창작마당 다운로드 URL이 올바르지 않습니다.",
+            "Workshop response is invalid.": "창작마당 응답이 올바르지 않습니다.",
+            "Workshop response is too large.": "창작마당 응답이 너무 큽니다.",
+            "Workshop returned a different team.": "창작마당에서 다른 팀을 반환했습니다.",
+            "Zip files (*.zip)": "ZIP 파일 (*.zip)",
+            "Cancel": "취소",
+            "Error": "오류",
+            "Export": "내보내기",
+            "Invalid Team Archive": "잘못된 팀 압축 파일",
+            "Reset Character Code": "캐릭터 코드 초기화",
+            "Save": "저장",
+            "Success": "성공",
         },
         "es_ES": {
             "Search by team, character, author or description...": "Buscar por equipo, personaje, autor o descripción...",
@@ -443,14 +675,69 @@ def translate_ui(message):
             "Keep as Imported Code and Switch": "Guardar como código importado y cambiar",
             "Skipped {count} teams whose current code is not kept as imported code, switch them one by one.": "Se omitieron {count} equipos cuyo código actual no está guardado como código importado; cámbialos uno por uno.",
             "Partially Completed": "Completado parcialmente",
+            "Workshop data source is unavailable. The original repository is offline and no mirror responded.": "La fuente de datos del taller no está disponible. El repositorio original está fuera de línea y ningún espejo respondió.",
+            "All fields are required.": "Todos los campos son obligatorios.",
+            "Ask AI": "Preguntar a la IA",
+            "Ask AI template copied. Paste it into an AI chatbot.": "Plantilla de Ask AI copiada. Pégala en un chat de IA.",
+            "Character Code": "Código del personaje",
+            "Choose Export Folder": "Elegir carpeta de exportación",
+            "Confirm Import": "Confirmar importación",
+            "Copied": "Copiado",
+            "Create Team": "Crear equipo",
+            "Create or import a team to edit character code.": "Crea o importa un equipo para editar el código del personaje.",
+            "Delete Team": "Eliminar equipo",
+            "Discard unsaved character code changes?": "¿Descartar los cambios no guardados del código del personaje?",
+            "Export Current": "Exportar actual",
+            "Export Selected": "Exportar seleccionados",
+            "Export Team": "Exportar equipo",
+            "Import Team": "Importar equipo",
+            "Importing will override the local code for this team.": "Al importar se sobrescribirá el código local de este equipo.",
+            "Missing Information": "Información incompleta",
+            "Name": "Nombre",
+            "No current team detected.": "No se detectó ningún equipo actual.",
+            "Permanently delete the team {team}?": "¿Eliminar permanentemente el equipo {team}?",
+            "Reset to Built In": "Restablecer al código integrado",
+            "Save changes before exporting.": "Guarda los cambios antes de exportar.",
+            "Saved and reloaded": "Guardado y recargado",
+            "Select 3 different characters": "Selecciona 3 personajes diferentes",
+            "Team Info": "Información del equipo",
+            "Team character code saved and reloaded for the matching team.": "Código del personaje del equipo guardado y recargado para el equipo correspondiente.",
+            "Team character code saved.": "Código del personaje del equipo guardado.",
+            "Team created.": "Equipo creado.",
+            "Team deleted.": "Equipo eliminado.",
+            "Team exported to {path}": "Equipo exportado a {path}",
+            "Team imported and reloaded for the matching team.": "Equipo importado y recargado para el equipo correspondiente.",
+            "Team imported.": "Equipo importado.",
+            "Teams": "Equipos",
+            "The archive is for a different team.": "El archivo corresponde a otro equipo.",
+            "Unsaved Changes": "Cambios sin guardar",
+            "Unsaved changes": "Cambios sin guardar",
+            "Upload Team": "Subir equipo",
+            "Workshop": "Taller",
+            "Workshop Error": "Error del taller",
+            "Workshop archive is too large.": "El archivo del taller es demasiado grande.",
+            "Workshop download URL is invalid.": "La URL de descarga del taller no es válida.",
+            "Workshop response is invalid.": "La respuesta del taller no es válida.",
+            "Workshop response is too large.": "La respuesta del taller es demasiado grande.",
+            "Workshop returned a different team.": "El taller devolvió otro equipo.",
+            "Zip files (*.zip)": "Archivos ZIP (*.zip)",
+            "Cancel": "Cancelar",
+            "Error": "Error",
+            "Export": "Exportar",
+            "Invalid Team Archive": "Archivo de equipo no válido",
+            "Reset Character Code": "Restablecer código del personaje",
+            "Save": "Guardar",
+            "Success": "Éxito",
         },
     }
 
-    # Match locale prefix/exact match
-    for loc_key, d in _locale_fallbacks.items():
-        if locale_str == loc_key or (locale_str and loc_key.startswith(locale_str[:2])):
-            if message in d:
-                return d[message]
+    table = _locale_table(_locale_fallbacks, locale_str)
+    if table is not None:
+        # Some source strings are assembled from several adjacent literals and
+        # picked up a stray space, so look the stripped text up as well.
+        for candidate in (message, message.strip()):
+            if candidate in table:
+                return table[candidate]
 
     # Default to English (source text)
     return message
@@ -895,6 +1182,11 @@ class WorkshopDialog(TranslatedDialog):
 class CharacterCodeTab(CustomTab):
     current_team_loaded = Signal(object)
 
+    def tr(self, message):
+        # CustomTab.tr() only asks the host catalogue, which knows nothing about
+        # this plugin's strings; translate_ui() adds the fallback tables.
+        return translate_ui(message)
+
     def __init__(self):
         super().__init__()
         self.current_team_loaded.connect(self._on_current_team_loaded)
@@ -1296,8 +1588,8 @@ class CharacterCodeTab(CustomTab):
         names = ", ".join(self.tr(get_english_char_name(name)) for name in changed)
         box = confirmation_dialog(
             translate_ui("Replace Imported Code"),
-            translate_ui("This team runs built in code. Saving makes the whole team's current code its imported code "
-                         "and replaces the imported code of: {names}").format(names=names),
+            translate_ui("This team runs built in code. Saving makes the whole team's current code "
+                         "its imported code and replaces the imported code of: {names}").format(names=names),
             self.window(),
         )
         box.ok_button.setText(self.tr("Save"))
@@ -1439,8 +1731,8 @@ class CharacterCodeTab(CustomTab):
             names = ", ".join(self.tr(get_english_char_name(name)) for name in drifted)
             action = self._confirm_switch_changes(
                 translate_ui("Switch Character Code"),
-                translate_ui("The current code of {names} is neither the built in nor the imported code of this team "
-                             "and is lost when switching.").format(names=names),
+                translate_ui("The current code of {names} is neither the built in nor the imported code "
+                             "of this team and is lost when switching.").format(names=names),
                 translate_ui("Keep as Imported Code and Switch"),
             )
             if action == "cancel":
@@ -1691,7 +1983,18 @@ class CharacterCodeTab(CustomTab):
         if self.current_char_cls is None:
             return
         class_name = self.current_char_cls.__name__
-        template = f'''```python\n{self.editor.toPlainText()}\n```\n\n{self.tr("I want to implement:")}\n\n{self.tr("Please modify the full {class_name} character automation code above.").format(class_name=class_name)}\n\n{self.tr("Return only the complete modified Python code for the whole file, not a patch and not an explanation.")}\n{self.tr("Keep the class name as {class_name}. Preserve imports that are still needed.").format(class_name=class_name)}\n\n{self.tr("Use this BaseChar reference while reasoning about helper methods, task APIs, state, switching, cooldowns, and combat flow:")}\n{BASE_CHAR_URL}\n'''
+        # This text is a prompt for an external AI, so it stays in English on
+        # purpose: translated instructions make the model answer in translation.
+        template = (
+            f'```python\n{self.editor.toPlainText()}\n```\n\n'
+            'I want to implement:\n\n'
+            f'Please modify the full {class_name} character automation code above.\n\n'
+            'Return only the complete modified Python code for the whole file, '
+            'not a patch and not an explanation.\n'
+            f'Keep the class name as {class_name}. Preserve imports that are still needed.\n\n'
+            'Use this BaseChar reference while reasoning about helper methods, task APIs, '
+            f'state, switching, cooldowns, and combat flow:\n{BASE_CHAR_URL}\n'
+        )
         QApplication.clipboard().setText(template)
         show_info_bar(self.window(), self.tr("Ask AI template copied. Paste it into an AI chatbot."), title=self.tr("Copied"))
 

@@ -26,8 +26,8 @@
 >
 > - **v3.8.3 及更早**：用下面的「从 GitHub / 从 ZIP」通过 Plugins 页安装。
 > - **v3.8.4 及更新**：关闭 OK-WW，把 zip 解压到
->   `OK-WW 安装目录\data\apps\ok-ww\working\ok_import\ok_team_workshop\`
->   （先备份旧目录，`manifest.json` 要在目录根下），再启动 OK-WW。
+>   `OK-WW 安装目录\data\apps\ok-ww\working\ok_import\`
+>   （1.1.3 起的 zip 内已带 `ok_team_workshop\` 这一层，解压即得到正确目录名；先备份旧目录，`manifest.json` 要在 `ok_team_workshop\` 根下），再启动 OK-WW。
 >   也可以先把 `working\config.py` 的 `'plugin': False` 改成 `True` 恢复 Plugins 页，再按下面方式安装；OK-WW 每次更新都会重置这个文件。
 >
 > **v3.8.4+ 兼容性（1.1.2 起自动处理）**：v3.8.4 移除了 `src/char/CustomCharLoader.py`、`CharFactory.apply_team_char_classes`，以及 `BaseCombatTask.load_chars()` 里应用导入代码的那一行。1.1.2 起插件内置 `TeamCodeCompat.py` 和 `vendor/CustomCharLoader.py`：宿主缺哪一部分就补哪一部分，并在读完队伍后应用导入代码，**不需要再恢复 `working\src\char\` 下的文件，也不用为了兼容退回 v3.8.3**。升级 OK-WW 后兼容层自动跟随，日志里会打印 `ok-workshop compatibility: {...}`。
@@ -36,7 +36,7 @@
 
 1. OK-WW → **Plugins** → **Add from GitHub**，填入：
    `https://github.com/Ryshcyn/ok-team-workshop`
-2. 选择 Release 里的 `ok-team-workshop-1.1.2.zip` 安装。
+2. 选择 Release 里的 `ok-team-workshop-<版本>.zip` 安装。
 3. 首次安装一般会直接出现左侧「队伍工坊」；如果没有出现，重启一次 OK-WW。覆盖已有安装时，按卡片提示重启生效。
 
 之后插件页会自动检查更新；1.1.2 起也可以直接在队伍工坊左侧点「更新插件」，不依赖 Plugins 页。
@@ -49,12 +49,19 @@
 
 1. 到 **Releases** 下载 `ok-team-workshop-<版本>.zip`。
 2. 完全退出 OK-WW。
-3. 找到目录`ok-ww\data\apps\ok-ww\working\ok_import\ok_team_workshop`；首次安装则新建该目录。
-4. 把 zip 解压到该目录，确认 `manifest.json` 和 `WorkshopTab.py` 在同一层。
+3. 解压到 `ok-ww\data\apps\ok-ww\working\ok_import\`。1.1.3 起的 zip 内已有一层 `ok_team_workshop\`，
+   解压后应得到 `ok_import\ok_team_workshop\manifest.json`；旧包没有这一层，就先自己新建
+   `ok_team_workshop` 目录再解压进去。
+4. 确认 `manifest.json` 和 `WorkshopTab.py` 在同一层，且目录名正好是 `ok_team_workshop`（下划线）。
 5. 启动 OK-WW，左侧应出现「队伍工坊」。
 6. 后续更新在工坊页面即可
 
 不需要额外安装依赖。
+
+> **目录名必须和 `manifest.json` 里的 `file_name` 一致**。如果按 zip 文件名建目录，得到的是
+> `ok-team-workshop`（连字符），OK-WW 的 `scan_import_folders()` 会直接跳过这个插件，
+> `logs/ok-script.log` 里只有一行 `Plugin folder must match its manifest file_name`，
+> 界面上看不出任何报错，容易误判成版本不兼容。
 
 ## 更新与删除
 

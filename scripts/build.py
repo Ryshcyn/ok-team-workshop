@@ -16,6 +16,42 @@ IMAGES = ("docs/images/workshop-list.webp", "docs/images/team-code.webp")
 COMPAT_MARKERS = ("# >>> ok-workshop compatibility", "# >>> ok-workshop extras")
 
 
+def check_translations(page):
+    """Reject a page whose UI strings are missing from any locale table.
+
+    The plugin cannot rely on the host catalogue (ok-ww's ok.po only ships the
+    host's own strings), so every string the page passes to ``tr()`` or
+    ``translate_ui()`` must exist in each table of ``_locale_fallbacks``.
+    """
+    tree = ast.parse(page)
+    tables = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "translate_ui":
+            for stmt in node.body:
+                if isinstance(stmt, ast.Assign) and any(
+                        getattr(target, "id", None) == "_locale_fallbacks" for target in stmt.targets):
+                    tables = ast.literal_eval(stmt.value)
+    if not tables:
+        raise ValueError("WorkshopTab.py lost its _locale_fallbacks tables")
+    used = set()
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call) or not call.args:
+            continue
+        func = call.func
+        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+        if name not in ("tr", "translate_ui"):
+            continue
+        value = call.args[0]
+        # Dynamic keys (character names) cannot be checked here.
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            used.add(value.value)
+    missing = {locale: sorted(used - set(entries)) for locale, entries in tables.items()}
+    missing = {locale: values for locale, values in missing.items() if values}
+    if missing:
+        raise ValueError(f"Missing translations: {missing}")
+    return len(used)
+
+
 def build(tag=None):
     manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8-sig"))
     version = manifest["version"]
@@ -29,19 +65,25 @@ def build(tag=None):
     page = (ROOT / "WorkshopTab.py").read_text(encoding="utf-8")
     if any(marker not in page for marker in COMPAT_MARKERS):
         raise ValueError("WorkshopTab.py lost the ok-workshop compatibility sections")
+    check_translations(page)
     missing = [name for name in FILES + IMAGES if not (ROOT / name).is_file()]
     if missing:
         raise ValueError(f"Missing plugin files: {missing}")
     out = ROOT / "dist"
     out.mkdir(exist_ok=True)
     archive = out / f"ok-team-workshop-{version}.zip"
+    # Wrap the tree in the folder ok-ww expects: scan_import_folders() requires
+    # ok_import/<manifest file_name>/, and extracting the zip by its own name
+    # would otherwise produce that hyphenated name. The host importer and the
+    # in-plugin updater both accept one enclosing folder.
+    folder = manifest["file_name"]
     with ZipFile(archive, "w", compression=ZIP_DEFLATED, compresslevel=9) as zf:
         for name in FILES + IMAGES:
             if name.endswith(".webp"):
                 data = (ROOT / name).read_bytes()
             else:
                 data = (ROOT / name).read_text(encoding="utf-8-sig").replace("\r\n", "\n").encode("utf-8")
-            info = ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info = ZipInfo(f"{folder}/{name}", date_time=(2026, 1, 1, 0, 0, 0))
             info.compress_type = ZIP_DEFLATED
             info.create_system = 3
             info.external_attr = 0o100644 << 16
