@@ -74,7 +74,7 @@ OK-WW v3.8.4（2026-11-17）不仅隐藏了 Plugins 页，还移除了 `src/char
 1. [yamadafz/ok-ww-char-code](https://github.com/yamadafz/ok-ww-char-code)（主源，2026-11-08 快照，约 50 个队伍 / 72 份代码）
 2. [derek3411888/ok-ww-char-code](https://github.com/derek3411888/ok-ww-char-code)（备用源）
 
-镜像为原仓库的静态快照，**不再收录新配队**。索引通过 `raw.githubusercontent.com` 拉取，需要本机能正常访问该域名（索引超时 15 秒，ZIP 超时 30 秒）；所有源不可用时会明确报错，不会静默显示空列表。
+镜像为原仓库的静态快照，索引通过 `raw.githubusercontent.com` 拉取，需要本机能正常访问该域名（索引超时 15 秒，ZIP 超时 30 秒）；所有源不可用时会明确报错，不会静默显示空列表。
 
 ## 安全提醒
 
