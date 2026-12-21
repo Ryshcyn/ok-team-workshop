@@ -15,6 +15,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install Qt test dependency
+        run: python -m pip install -r requirements-dev.txt
+      - name: Offline and Qt lifecycle regressions
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python tests/reproduce_baseline.py
+          python -m unittest discover -s tests -v
       - name: Build plugin
         env:
           IS_TAG: ${{ github.ref_type }}
@@ -29,6 +37,22 @@ jobs:
         with:
           name: ok-team-workshop
           path: dist/*
+  windows-regression:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Qt test dependency
+        run: python -m pip install -r requirements-dev.txt
+      - name: Windows offline, lifecycle and installer fixture regressions
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python tests/reproduce_baseline.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -v
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
