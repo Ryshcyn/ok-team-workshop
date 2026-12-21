@@ -195,11 +195,22 @@ class DataTests(unittest.TestCase):
                 data.source_identity(kind, urls)
         with self.assertRaises(ValueError):
             data.validate_content(self.source, b" " * (5_000_000 + 1))
+        team_source = data.source_identity("team", [data.INDEX_URLS[0].replace("teams.json", "teams/A_B_C.json")])
+        zip_source = data.source_identity("zip", ["https://raw.githubusercontent.com/fixture/team.zip"])
+        for source in (team_source, zip_source):
+            with self.assertRaises(ValueError):
+                data.validate_content(source, b" " * (data.LIMITS[source["kind"]] + 1))
         with self.assertRaises(ValueError):
             data.SafeRedirect("zip").redirect_request(None, None, 302, "", {}, "http://evil.invalid/a")
         self.cache.write(self.source, index_bytes())
         other = data.source_identity("index", list(reversed(data.INDEX_URLS)))
         self.assertIsNone(self.cache.read(other))
+        root = self.cache.root.resolve()
+        outside = Path(self.temp.name) / "outside.json"
+        # Model a filesystem link resolving outside the declared cache root.
+        with patch.object(Path, "resolve", side_effect=[root, outside]):
+            with self.assertRaisesRegex(ValueError, "escapes"):
+                self.cache.path(self.source)
 
     def test_team_members_checked_and_cache_damage_with_valid_digest(self):
         source = data.source_identity("team", [data.INDEX_URLS[0].replace("teams.json", "teams/Alpha_Beta_Gamma.json")],
