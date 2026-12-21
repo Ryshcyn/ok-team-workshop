@@ -185,6 +185,26 @@ class DataTests(unittest.TestCase):
                                                    for url in data.INDEX_URLS], ["Alpha", "Beta", "Char0"])
         self.assertIsNotNone(self.cache.read(team_source))
 
+    def test_snapshot_decodes_unicode_without_accepting_encoded_traversal(self):
+        root = Path(self.temp.name)
+        (root / "codes").mkdir()
+        archive = zip_bytes()
+        (root / "codes" / "隊 A.zip").write_bytes(archive)
+        prefix = "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/codes/"
+
+        def snapshot(name):
+            team = {"members": ["A", "B", "C"], "codes": [{"rawUrl": prefix + name}]}
+            (root / "teams.json").write_text(json.dumps({"teams": [team]}))
+            return data.import_snapshot(root, self.cache)
+
+        name = "%E9%9A%8A%20A.zip"
+        self.assertEqual(snapshot(name), 2)
+        source = data.source_identity("zip", [prefix + name])
+        self.assertEqual(self.cache.read(source)["content"], archive)
+        for unsafe in ("%2e%2e/file.zip", "dir%2ffile.zip", "%5cfile.zip", "C%3afile.zip"):
+            with self.assertRaisesRegex(ValueError, "Invalid snapshot"):
+                snapshot(unsafe)
+
     def test_limits_allowlist_and_source_identity(self):
         for kind, urls in (("zip", ["http://raw.githubusercontent.com/a.zip"]),
                            ("zip", ["https://evil.invalid/a.zip"]),

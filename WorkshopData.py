@@ -15,7 +15,7 @@ import re
 import sys
 import tempfile
 import time
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 import zipfile
 
@@ -286,7 +286,13 @@ def import_snapshot(snapshot, cache=None):
             parts = PurePosixPath(parsed.path).parts
             if "codes" not in parts:
                 continue
-            relative = PurePosixPath(*parts[parts.index("codes"):])
+            # GitHub URLs percent-encode Unicode names on disk. Decode each
+            # segment separately so escapes cannot introduce a new path.
+            decoded = [unquote(part, errors="strict") for part in parts[parts.index("codes"):]]
+            if any(part in (".", "..") or part.endswith((" ", "."))
+                   or any(char in part for char in "/\\:\x00") for part in decoded):
+                raise ValueError("Invalid snapshot archive path")
+            relative = PurePosixPath(*decoded)
             if (root / relative).exists():
                 content = read(relative, LIMITS["zip"])
                 validate_content(archive_source, content)
