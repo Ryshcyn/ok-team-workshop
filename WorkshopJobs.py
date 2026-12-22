@@ -4,6 +4,7 @@ An owned process gives DNS resolution a hard deadline and deterministic shutdown
 without terminating Qt threads. Subscribers are QObjects and can detach safely.
 """
 import json
+import logging
 from pathlib import Path
 import sys
 
@@ -131,6 +132,14 @@ class WorkshopJobs(QObject):
             self._done(key, -1)
 
     def _emit(self, job, message):
+        # Only fixed category tokens cross the logging boundary.
+        if message.get("cache_write_failed") or message.get("cache_read_failed"):
+            logging.getLogger(__name__).warning("workshop: cache_failure")
+        if message["state"] == "failed":
+            categories = message.get("categories")
+            allowed = ("timeout", "network", "invalid_data")
+            safe = [name for name in allowed if isinstance(categories, list) and name in categories]
+            logging.getLogger(__name__).warning("workshop: %s", ",".join(safe) or "worker_failure")
         job["messages"].append(message)
         for ticket in list(job["tickets"]):
             if ticket.active:
@@ -159,7 +168,8 @@ class WorkshopJobs(QObject):
         job = self.jobs.get(key)
         if job and not job["failed"]:
             job["failed"] = True
-            self._emit(job, {"state": "failed", "error": error})
+            categories = ["timeout"] if error == "Workshop request timed out." else []
+            self._emit(job, {"state": "failed", "error": error, "categories": categories})
             if job["process"] is not None:
                 job["process"].kill()
 

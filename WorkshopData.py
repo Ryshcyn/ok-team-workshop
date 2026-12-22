@@ -151,6 +151,7 @@ class Cache:
         return path
 
     def read(self, source):
+        self.read_failed = True
         try:
             path = self.path(source)
             if path.stat().st_size > LIMITS[source["kind"]] * 2 + 10000:
@@ -165,8 +166,12 @@ class Cache:
             refreshed = envelope["refreshed"]
             if not isinstance(refreshed, (int, float)) or not math.isfinite(refreshed) or refreshed < 0:
                 return None
+            self.read_failed = False
             return {"content": content, "refreshed": refreshed,
                     "stale": self.clock() - refreshed >= TTL or refreshed > self.clock() + 300}
+        except FileNotFoundError:
+            self.read_failed = False
+            return None
         except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, RuntimeError, RecursionError):
             return None
 
@@ -204,6 +209,12 @@ class SafeRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+class FetchFailure(ValueError):
+    def __init__(self, categories):
+        self.categories = sorted(set(categories))
+        super().__init__("Workshop data source is unavailable. " + ", ".join(self.categories))
+
+
 def fetch(source, opener=None):
     opener = opener or build_opener(SafeRedirect(source["kind"]))
     failures = []
@@ -217,8 +228,11 @@ def fetch(source, opener=None):
             return content
         except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as error:
             # No private filesystem paths or credentials in the worker protocol.
-            failures.append(type(error).__name__)
-    raise ValueError("Workshop data source is unavailable. " + ", ".join(failures))
+            if isinstance(getattr(error, "reason", error), TimeoutError):
+                failures.append("timeout")
+            else:
+                failures.append("network" if isinstance(error, OSError) else "invalid_data")
+    raise FetchFailure(failures)
 
 
 def run_request(request, emit, cache=None, opener=None):
@@ -237,10 +251,12 @@ def run_request(request, emit, cache=None, opener=None):
             warning = False
         except OSError:
             refreshed, warning = time.time(), True
-        emit({"state": "updated", "refreshed": refreshed, "cache_write_failed": warning,
+        emit({"state": "updated", "cache_read_failed": cache.read_failed, "refreshed": refreshed, "cache_write_failed": warning,
               "content": base64.b64encode(content).decode("ascii")})
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as error:
-        emit({"state": "failed", "has_cache": cached is not None, "error": str(error)})
+        emit({"state": "failed", "has_cache": cached is not None, "cache_read_failed": cache.read_failed,
+              "categories": getattr(error, "categories", ["invalid_data"]),
+              "error": "Workshop request failed."})
 
 
 def import_snapshot(snapshot, cache=None):
