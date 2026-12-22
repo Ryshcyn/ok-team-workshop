@@ -798,8 +798,8 @@ def show_info_bar(parent, message, title=None, error=False):
 
 
 class TranslatedDialog(Dialog):
-    def __init__(self, parent):
-        super().__init__(parent, "")
+    def __init__(self, parent, **options):
+        super().__init__(parent, "", **options)
 
     def tr(self, message):
         return translate_ui(message)
@@ -993,11 +993,16 @@ class WorkshopDialog(TranslatedDialog):
     import_requested = Signal(object)
 
     def __init__(self, codes, team_name=None, parent=None):
-        super().__init__(parent)
+        # Dialog.open() uses the constructor width again on every fit.
+        try:
+            super().__init__(parent, width=1100)
+        except TypeError as error:
+            if "unexpected keyword argument 'width'" not in str(error):
+                raise
+            super().__init__(parent)
         self.all_codes = list(codes)
         self.filtered_codes = list(codes)
-        self.panel.setFixedWidth(1100)
-        self.panel.setMinimumHeight(560)
+        self._screen_handle = None
         if team_name:
             title = self.tr("{team_name} - Team Workshop").format(team_name=team_name)
         else:
@@ -1013,7 +1018,7 @@ class WorkshopDialog(TranslatedDialog):
         self.search_edit.textChanged.connect(self._apply_filter)
 
         self.char_filter_combo = ComboBox(parent=self.panel)
-        self.char_filter_combo.setMinimumWidth(160)
+        self.char_filter_combo.setMinimumWidth(100)
         self.char_filter_combo.addItem(self.tr("All Characters"), userData="")
 
         all_chars = set()
@@ -1057,11 +1062,13 @@ class WorkshopDialog(TranslatedDialog):
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Interactive)
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Interactive)
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Fixed)
+        self.table.horizontalHeader().setMinimumSectionSize(80)
         self.table.setColumnWidth(0, 185)
         self.table.setColumnWidth(2, 130)
         self.table.setColumnWidth(3, 85)
         self.table.setColumnWidth(4, 120)
         self.table.setColumnWidth(5, 80)
+        self.table.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.table.setStyleSheet("QTableView::item { padding-left: 5px; padding-right: 5px; }")
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
 
@@ -1153,6 +1160,63 @@ class WorkshopDialog(TranslatedDialog):
             if ticket is not None:
                 ticket.cancel()
 
+    @staticmethod
+    def panel_rect(bounds):
+        # Both the window and QScreen already report logical pixels.
+        margin = min(24, bounds.width() // 12, bounds.height() // 12)
+        rect = bounds.adjusted(margin, margin, -margin, -margin)
+        rect.setWidth(min(1100, rect.width()))
+        rect.setHeight(min(820, rect.height()))
+        rect.moveCenter(bounds.center())
+        return rect
+
+    def _visible_bounds(self):
+        window = self.parentWidget()
+        visible = window.rect()
+        screen = window.screen()
+        if screen:
+            available = screen.availableGeometry()
+            available.moveTopLeft(window.mapFromGlobal(available.topLeft()))
+            overlap = visible.intersected(available)
+            if not overlap.isEmpty():
+                visible = overlap
+        return visible
+
+    def _fit(self):
+        # Keep the host overlay and focus lifecycle. Only this panel needs
+        # additional constraints for height and partially off-screen parents.
+        fit = getattr(super(), "_fit", None)
+        if fit:
+            fit()
+        else:
+            self.setGeometry(self.parentWidget().rect())
+        rect = self.panel_rect(self._visible_bounds())
+        self.panel.setFixedSize(rect.size())
+        self.panel.move(rect.topLeft())
+        compact = rect.width() < 960
+        for column, width in ((0, 135 if compact else 185), (2, 95 if compact else 130),
+                              (3, 80 if compact else 85), (4, 105 if compact else 120)):
+            self.table.setColumnWidth(column, width)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        handle = self.parentWidget().windowHandle()
+        if handle and handle is not self._screen_handle:
+            self._screen_handle = handle
+            handle.screenChanged.connect(self._screen_changed)
+        self._fit()
+
+    def _screen_changed(self, _screen):
+        if self.isVisible():
+            self._fit()
+
+    def eventFilter(self, watched, event):
+        from PySide6.QtCore import QEvent
+        if (watched is self.parentWidget() and self.isVisible()
+                and event.type() in (QEvent.Type.Move, getattr(QEvent.Type, "DevicePixelRatioChange", None))):
+            self._fit()
+        return super().eventFilter(watched, event)
+
     def _team_display_text(self, code):
         members = code.get("members")
         if members and isinstance(members, list):
@@ -1225,6 +1289,8 @@ class WorkshopDialog(TranslatedDialog):
                 if column == 1:
                     # Hovering shows the original full multi-line description without loss
                     item.setToolTip(raw_desc)
+                else:
+                    item.setToolTip(str(value))
                 self.table.setItem(row, column, item)
 
             # Cell widget with container and layout to ensure button is neatly centered
@@ -1233,7 +1299,12 @@ class WorkshopDialog(TranslatedDialog):
             container_layout.setContentsMargins(0, 2, 0, 2)
             container_layout.setAlignment(Qt.AlignCenter)
             button = Button(self.tr("Import"), variant="primary", parent=container)
-            button.setFixedSize(60, 28)
+            width = max(60, button.sizeHint().width())
+            button.setFixedSize(width, max(28, button.sizeHint().height()))
+            if width + 12 > self.table.columnWidth(5):
+                self.table.setColumnWidth(5, width + 12)
+            if button.height() + 6 > self.table.verticalHeader().defaultSectionSize():
+                self.table.verticalHeader().setDefaultSectionSize(button.height() + 6)
             button.clicked.connect(lambda _checked=False, item=code: self.import_requested.emit(item))
             container_layout.addWidget(button)
             self.table.setCellWidget(row, 5, container)
