@@ -1063,6 +1063,8 @@ class WorkshopDialog(TranslatedDialog):
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Interactive)
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Fixed)
         self.table.horizontalHeader().setMinimumSectionSize(80)
+        self._compact_columns = None
+        self._automatic_widths = {}
         self.table.setColumnWidth(0, 185)
         self.table.setColumnWidth(2, 130)
         self.table.setColumnWidth(3, 85)
@@ -1156,6 +1158,7 @@ class WorkshopDialog(TranslatedDialog):
         self.refresh_button.setEnabled(True)
 
     def cancel_requests(self):
+        self._archive_pending = False
         for ticket in (self._ticket, self._archive_ticket):
             if ticket is not None:
                 ticket.cancel()
@@ -1194,9 +1197,17 @@ class WorkshopDialog(TranslatedDialog):
         self.panel.setFixedSize(rect.size())
         self.panel.move(rect.topLeft())
         compact = rect.width() < 960
-        for column, width in ((0, 135 if compact else 185), (2, 95 if compact else 130),
-                              (3, 80 if compact else 85), (4, 105 if compact else 120)):
-            self.table.setColumnWidth(column, width)
+        if self._compact_columns == compact:
+            return
+        # Compare with the last width actually assigned, not the new preset.
+        # A user width may coincide with the default for the other density.
+        self._compact_columns = compact
+        for column, normal, narrow in ((0, 185, 135), (2, 130, 95), (3, 85, 80), (4, 120, 105)):
+            last = self._automatic_widths.get(column)
+            if last is not None and self.table.columnWidth(column) != last:
+                continue
+            self.table.setColumnWidth(column, narrow if compact else normal)
+            self._automatic_widths[column] = self.table.columnWidth(column)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -2046,6 +2057,8 @@ class CharacterCodeTab(CustomTab):
             dialog.deleteLater()
 
     def _import_workshop_code(self, code, parent):
+        if getattr(parent, "_archive_pending", False):
+            return
         if parent._archive_ticket is not None and parent._archive_ticket.active:
             return
         url = code.get("rawUrl") or code.get("downloadUrl")
@@ -2088,17 +2101,45 @@ class CharacterCodeTab(CustomTab):
         if parent._archive_previewed:
             return
         parent._archive_previewed = True
-        try:
-            content = base64.b64decode(message["content"], validate=True)
-            if len(content) > 20_000_000:
-                raise ValueError(self.tr("Workshop archive is too large."))
-            with tempfile.TemporaryDirectory() as temp_dir:
-                archive_path = Path(temp_dir) / "team.zip"
-                archive_path.write_bytes(content)
-                self._preview_and_import_archive(archive_path, expected_team=None)
-            parent.status_label.setText(self.tr("Cached / Offline") if message["state"] == "cached" else self.tr("Updated"))
-        except Exception as error:
-            show_info_bar(parent, str(error), title=self.tr("Workshop Error"), error=True)
+        # The worker can finish before this callback runs. Reserve the first
+        # result now, but never enter a modal loop from readyRead/finished.
+        from weakref import ref
+        from PySide6.QtCore import QTimer
+        from shiboken6 import isValid
+
+        parent._archive_pending = True
+        owner_ref, dialog_ref, ticket_ref = ref(self), ref(parent), ref(parent._archive_ticket)
+
+        def current():
+            owner, dialog, ticket = owner_ref(), dialog_ref(), ticket_ref()
+            return (owner is not None and isValid(owner) and dialog is not None and isValid(dialog)
+                    and ticket is not None and isValid(ticket) and not ticket.manager.stopping
+                    and getattr(owner, "_workshop_dialog", None) is dialog
+                    and dialog._archive_ticket is ticket and dialog._archive_pending)
+
+        def preview():
+            if not current():
+                return
+            owner, dialog = owner_ref(), dialog_ref()
+            try:
+                content = base64.b64decode(message["content"], validate=True)
+                if len(content) > 20_000_000:
+                    raise ValueError(owner.tr("Workshop archive is too large."))
+                with tempfile.TemporaryDirectory() as temp_dir:
+                    archive_path = Path(temp_dir) / "team.zip"
+                    archive_path.write_bytes(content)
+                    owner._preview_and_import_archive(archive_path, expected_team=None)
+                if current():
+                    state = owner.tr("Cached / Offline") if message["state"] == "cached" else owner.tr("Updated")
+                    dialog.status_label.setText(state)
+            except Exception as error:
+                if current():
+                    show_info_bar(dialog, str(error), title=owner.tr("Workshop Error"), error=True)
+            finally:
+                if current():
+                    dialog._archive_pending = False
+
+        QTimer.singleShot(0, self, preview)
 
     def _preview_and_import_archive(self, archive_path, expected_team=None):
         try:

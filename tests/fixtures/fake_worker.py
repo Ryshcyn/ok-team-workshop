@@ -10,6 +10,8 @@ from test_data import index_bytes, zip_bytes
 
 request = json.loads(sys.stdin.readline())
 scenario = request.get("scenario", "slow")
+if scenario == 'crash':
+    sys.exit(3)
 if scenario in ("data", "zip"):
     content = zip_bytes() if scenario == "zip" else index_bytes()
     print(json.dumps({"state": "cached", "content": base64.b64encode(content).decode(),

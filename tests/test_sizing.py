@@ -36,6 +36,32 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(bounds, QRect(0, 0, 800, 700))
         self.assertTrue(bounds.contains(dialog.panel_rect(bounds)))
 
+    def test_manual_width_survives_move_resize_and_density_changes(self):
+        cls = ui_scope(None)["WorkshopDialog"]
+        parent = QWidget()
+        widget = cls([], parent=parent)
+        for scale in (1, 1.25, 1.5, 1.75, 2):
+            for width in (1400, 740, 1000, 1600):
+                parent.resize(round(width / scale), 600)
+                parent.move(width // 10, 20)
+                widget._fit()
+                if width == 1400 and scale == 1:
+                    widget.table.setColumnWidth(3, 220)
+                    widget.table.setColumnWidth(4, 260)
+                self.assertEqual([widget.table.columnWidth(i) for i in (3, 4)], [220, 260])
+                self.assertTrue(parent.rect().contains(widget.panel.geometry()))
+                self.assertEqual(widget.table.columnWidth(0), 135 if widget.panel.width() < 960 else 185)
+        # A manually chosen size equal to the opposite preset remains manual.
+        widget._visible_bounds = lambda: parent.rect()
+        parent.resize(1400, 800)
+        widget._fit()
+        widget.table.setColumnWidth(2, 95)
+        for width in (700, 1400):
+            parent.resize(width, 600)
+            widget._fit()
+            self.assertEqual(widget.table.columnWidth(2), 95)
+        parent.deleteLater()
+
     def test_legacy_constructor_and_no_fit(self):
         dialog = ui_scope(None)["WorkshopDialog"]
         window = QWidget()
@@ -151,6 +177,15 @@ def probe(args):
             dialog._on_row_double_clicked(0, 0)
             timeout.stop()
             assert selected == [codes[11], codes[11]]
+        if label == "desktop" and not args.before:
+            dialog.table.setColumnWidth(3, 220)
+            dialog.table.setColumnWidth(4, 260)
+            window.move(40, 40)
+            for width in (740, 1350, 680, 1450):
+                window.resize(width, 540)
+                assert [dialog.table.columnWidth(i) for i in (3, 4)] == [220, 260]
+                assert dialog._visible_bounds().contains(dialog.panel.geometry())
+            record["manual_widths_after_move_resize"] = [dialog.table.columnWidth(i) for i in (3, 4)]
         dialog.reject()
         dialog.deleteLater()
     (args.output / "geometry.json").write_text(json.dumps(rows, indent=2))
