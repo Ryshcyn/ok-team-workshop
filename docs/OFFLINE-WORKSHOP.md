@@ -80,3 +80,5 @@ git diff --check
 测试使用 fake transport 和离屏 Qt；Windows 额外运行隔离目录内的安装、还原、
 失败回滚及离线导入脚本测试。不会操作实际安装目录。
 交互宿主、WGC/PostMessage、真实分辨率及真正社区 ZIP 的用户确认不属于 mock PASS。
+
+Windows PowerShell scripts require PowerShell 7.0+ (pwsh). The working root must contain config.py, src/char/CharFactory.py and ok/ui/qt/kit/dialogs.py. Existing plugins must identify as ok_team_workshop in manifest.json.

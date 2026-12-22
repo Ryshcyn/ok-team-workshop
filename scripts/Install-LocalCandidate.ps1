@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string]$WorkingRoot = (Join-Path $env:LOCALAPPDATA 'ok-ww\data\apps\ok-ww\working'),
@@ -8,6 +9,7 @@ param(
 . (Join-Path $PSScriptRoot 'LocalCandidate.Common.ps1')
 $WorkingRoot = [IO.Path]::GetFullPath($WorkingRoot)
 if (-not (Test-Path -LiteralPath $WorkingRoot -PathType Container)) { throw 'Working directory does not exist' }
+Assert-WorkshopTarget $WorkingRoot
 Assert-WorkshopHostClosed $WorkingRoot
 $digest = Get-WorkshopCandidateHash $CandidateZip $SumsFile
 $plugin = Join-Path $WorkingRoot 'ok_import\ok_team_workshop'
@@ -33,6 +35,7 @@ if ($existed) {
 @{ working_root=$WorkingRoot; original_existed=$existed; candidate_sha256=$digest; created=(Get-Date).ToString('o') } |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $backup 'receipt.json')
 $inventory | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $backup 'inventory.json')
+Assert-WorkshopTarget $WorkingRoot
 Assert-WorkshopHostClosed $WorkingRoot
 $old = Join-Path $backup 'previous-live'
 $movedOriginal = $false

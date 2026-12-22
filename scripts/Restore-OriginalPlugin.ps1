@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter(Mandatory)][string]$BackupDirectory,
@@ -6,6 +7,7 @@ param(
 . (Join-Path $PSScriptRoot 'LocalCandidate.Common.ps1')
 $WorkingRoot = [IO.Path]::GetFullPath($WorkingRoot)
 $BackupDirectory = [IO.Path]::GetFullPath($BackupDirectory)
+Assert-WorkshopTarget $WorkingRoot
 Assert-WorkshopHostClosed $WorkingRoot
 $receipt = Get-Content -LiteralPath (Join-Path $BackupDirectory 'receipt.json') -Raw | ConvertFrom-Json
 if ($receipt.working_root -ne $WorkingRoot) { throw 'Backup belongs to a different working directory' }
@@ -17,6 +19,7 @@ if (-not $PSCmdlet.ShouldProcess($plugin, 'Restore verified original plugin')) {
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $savedCandidate = Join-Path $BackupDirectory "candidate-before-restore-$stamp"
 if (Test-Path -LiteralPath $savedCandidate) { throw 'Restore output already exists' }
+Assert-WorkshopTarget $WorkingRoot
 Assert-WorkshopHostClosed $WorkingRoot
 $movedCandidate = $false
 try {

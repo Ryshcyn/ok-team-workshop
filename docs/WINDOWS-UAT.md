@@ -82,3 +82,5 @@ SHA-256 只用於完整性檢查，請先確認此交付包來源。
 若指定過 `-WorkingRoot`，還原時也指定相同值。還原前會驗證原始檔案 inventory，
 目前候選會移入備份目錄保留；還原不清除使用者隊伍與設定，也不刪除快取。
 驗收失敗請保存候選、備份、雜湊與去識別化錯誤；不要直接覆蓋或刪除備份。
+
+Windows PowerShell scripts require PowerShell 7.0+ (pwsh). The working root must contain config.py, src/char/CharFactory.py and ok/ui/qt/kit/dialogs.py. Existing plugins must identify as ok_team_workshop in manifest.json.

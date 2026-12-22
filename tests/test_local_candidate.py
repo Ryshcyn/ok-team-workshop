@@ -28,6 +28,10 @@ class LocalCandidateTests(unittest.TestCase):
             plugin = host / "ok_import" / "ok_team_workshop"
             plugin.mkdir(parents=True)
             (plugin / "original.txt").write_bytes(b"original plugin")
+            shutil.copy2(ROOT / "manifest.json", plugin / "manifest.json")
+            for marker in ("config.py", "src/char/CharFactory.py", "ok/ui/qt/kit/dialogs.py"):
+                (host / marker).parent.mkdir(parents=True, exist_ok=True)
+                (host / marker).touch()
             user = host / "configs" / "custom_teams"
             user.mkdir(parents=True)
             (user / "team.py").write_bytes(b"# preserved user code")
@@ -46,6 +50,21 @@ param($Repo, $Sandbox, $Python)
 $ErrorActionPreference = 'Stop'
 $hostRoot = Join-Path $Sandbox 'working'
 function Get-CimInstance { @() }
+$wrong = Join-Path $Sandbox 'unrelated'
+New-Item -ItemType Directory -Path (Join-Path $wrong 'ok_import/ok_team_workshop') -Force | Out-Null
+$sentinel = Join-Path $wrong 'ok_import/ok_team_workshop/keep.txt'
+Set-Content -LiteralPath $sentinel -Value 'keep'
+$rejected = $false
+try {
+    & (Join-Path $Repo 'scripts/Install-LocalCandidate.ps1') -WorkingRoot $wrong `
+        -CandidateZip (Join-Path $Sandbox 'candidate.zip') -SumsFile (Join-Path $Sandbox 'SHA256SUMS.txt') `
+        -BackupRoot (Join-Path $Sandbox 'wrong-backup')
+} catch {
+    if ($_.Exception.Message -notlike '*Unrecognized OK-WW*') { throw }
+    $rejected = $true
+}
+if (-not $rejected -or (Test-Path (Join-Path $Sandbox 'wrong-backup')) -or
+    (Get-Content $sentinel) -ne 'keep') { throw 'Wrong target modified' }
 & (Join-Path $Repo 'scripts/Install-LocalCandidate.ps1') -WorkingRoot $hostRoot `
   -CandidateZip (Join-Path $Sandbox 'candidate.zip') -SumsFile (Join-Path $Sandbox 'SHA256SUMS.txt') `
   -BackupRoot (Join-Path $Sandbox 'backups')

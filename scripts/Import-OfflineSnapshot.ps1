@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$SnapshotDirectory,
@@ -6,6 +7,7 @@ param(
     [string]$CacheDirectory = (Join-Path $env:LOCALAPPDATA 'ok-team-workshop\cache-v1')
 )
 . (Join-Path $PSScriptRoot 'LocalCandidate.Common.ps1')
+Assert-WorkshopTarget $WorkingRoot
 Assert-WorkshopHostClosed $WorkingRoot
 if (-not $Python) { $Python = Join-Path (Split-Path $WorkingRoot) 'python\python.exe' }
 $exe = (Get-Command $Python -CommandType Application | Select-Object -First 1).Source

@@ -1,4 +1,26 @@
+#Requires -Version 7.0
 $ErrorActionPreference = 'Stop'
+
+function Assert-WorkshopTarget([string]$WorkingRoot) {
+    foreach ($marker in @('config.py', 'src/char/CharFactory.py', 'ok/ui/qt/kit/dialogs.py')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $WorkingRoot $marker) -PathType Leaf)) {
+            throw 'Unrecognized OK-WW working directory'
+        }
+    }
+    foreach ($path in @($WorkingRoot, (Join-Path $WorkingRoot 'ok_import'), (Join-Path $WorkingRoot 'ok_import/ok_team_workshop'))) {
+        if (Test-Path -LiteralPath $path) {
+            $item = Get-Item -LiteralPath $path -Force
+            if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw 'Unsafe OK-WW plugin directory'
+            }
+        }
+    }
+    $plugin = Join-Path $WorkingRoot 'ok_import/ok_team_workshop'
+    if (Test-Path -LiteralPath $plugin) {
+        $manifest = Get-Content -LiteralPath (Join-Path $plugin 'manifest.json') -Raw | ConvertFrom-Json
+        if ($manifest.file_name -cne 'ok_team_workshop') { throw 'Unexpected installed plugin identity' }
+    }
+}
 
 function Assert-WorkshopHostClosed([string]$WorkingRoot) {
     $appRoot = Split-Path ([IO.Path]::GetFullPath($WorkingRoot))
