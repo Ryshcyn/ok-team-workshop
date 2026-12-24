@@ -1,86 +1,138 @@
-# Windows 候選版驗收
+# OK-Team-Workshop 7c60661 Windows 验收说明
 
-狀態：待 HH 手動驗收。**本文件不是正式宿主測試通過紀錄。**
-候選版保留 manifest `1.1.4`，以 `candidate` 檔名與來源 commit 區別；不發布上游 release。
+给项目作者：HH 已完成本轮实机操作，记录见同目录 HH-UAT-RESULTS.md。以下步骤供按需复现。已安装者可直接看第 2 节，无需再次安装。
 
-## 安裝
+## 1. 快速安装
 
-1. 完全退出 OK-WW，確認托盤也已結束。腳本遇到可能仍在執行的宿主／無法識別的 Python 程序會停止；不會終止程序。
-2. 把候選 ZIP、`SHA256SUMS.txt`、三個操作腳本與 `LocalCandidate.Common.ps1` 放在同一目錄。
-3. 在該目錄開啟 PowerShell 7，先檢視再安裝：
+仅用于本地候选版。请先确认交付来源，解压交付包，保留其中的候选 ZIP、SHA256SUMS.txt 和四个 PowerShell 脚本在同一目录。关闭 OK-WW，包括托盘。另行备份自己的设置和队伍。
 
-```powershell
-.\Install-LocalCandidate.ps1 -WhatIf
-.\Install-LocalCandidate.ps1
-```
+在 PowerShell 7.0 或以上版本（pwsh）中运行。输入路径时不要加引号。后续命令沿用同一窗口。
 
-預設定位 `%LOCALAPPDATA%\ok-ww\data\apps\ok-ww\working`。
-不同安裝位置請明確加 `-WorkingRoot 'E:\OK-WW\working'`。
-腳本核對候選 SHA-256、拒絕壓縮包路徑穿越，建立完整備份與逐檔 SHA-256 inventory，
-記錄時間戳，再替換插件；失敗會嘗試還原舊插件。舊檔與失敗產物均保留。
-備份預設位於 `%LOCALAPPDATA%\ok-team-workshop\candidate-backups\<時間戳>`。
-不清空或修改 `working\configs\custom_teams`。
-SHA-256 只用於完整性檢查，請先確認此交付包來源。
+~~~powershell
+$PSVersionTable.PSVersion
+Set-Location -LiteralPath (Read-Host '含安装脚本的交付目录') -ErrorAction Stop
+$expected = '992a337403f18e7aab0c7652bcb93095fe9dd3e28dfaca603a3bb9fc333bf295'
+$zip = '.\ok-team-workshop-1.1.4-candidate.zip'
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) { throw '候选包不匹配，请停止' }
+$root = Join-Path $env:LOCALAPPDATA 'ok-ww\data\apps\ok-ww\working'
+if ((Read-Host '是否使用自定义 working 目录？需要时输入 Y') -eq 'Y') { $root = Read-Host 'working 完整路径' }
+.\Install-LocalCandidate.ps1 -WorkingRoot $root -WhatIf
+~~~
 
-## 首次離線資料
+仅在哈希匹配、预检成功且目标正确时执行下一条。保存输出的备份路径，然后启动宿主。
 
-以人工方式下載信任的鏡像快照並解壓。不要執行其中的 `.py`。
-完全退出宿主後執行：
+~~~powershell
+.\Install-LocalCandidate.ps1 -WorkingRoot $root
+~~~
 
-```powershell
-.\Import-OfflineSnapshot.ps1 -SnapshotDirectory 'E:\WorkshopSnapshot'
-```
+## 2. 实机验收 Checklist
 
-根目錄需有 `teams.json`，可包含 `teams\` 與 `codes\`。
-只會將經大小、來源與結構檢查的資料寫入使用者快取；不直接匯入隊伍或執行程式碼。
-如 Python 路徑不同可指定 `-Python 'E:\Python\python.exe'`。
+以下为空白复验表。记录日期、Windows 和宿主版本、分辨率、缩放、网络状态及候选哈希。可从 1920×1080、繁体中文开始。每项只选一个结果，未执行选 NOT RUN。备注可填耗时、错误或脱敏截图编号。
 
-## 驗收矩陣
+| 编号与项目 | 操作 | 预期结果 | 结果 | 备注 |
+|---|---|---|---|---|
+| U01 插件加载 | 启动 OK-WW，进入角色代码页并打开工坊 | 工坊界面正常显示 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U02 打开响应 | 从点击开始观察，加载时拖动窗口、切换控件 | 无持续白屏、卡死，界面能响应 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U03 窗口适配 | 放大、缩小宿主，再恢复 | 空间足够时面板约 1100 逻辑像素，小窗口内可滚动，底部按钮可用 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U04 手动列宽 | 拖动版本、日期列边界，移动宿主，缩到紧凑布局再放大 | 移动时保留列宽，空间不足可收窄，恢复后保留手动偏好 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U05 繁体中文搜索 | 切到繁体中文，输入列表中已有的繁体词，再清空 | 结果匹配，清空后恢复列表 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U06 缓存重开 | 列表加载完成后关闭工坊再打开，记录点击到出现数据行的时间 | 先显示缓存，可立即操作，目标低于 300 ms | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U07 离线刷新 | 已有缓存时在弱网或离线环境重开并刷新 | 旧列表可用，失败有提示，可重试，旧数据保留 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U08 两次取消预览 | 选已缓存的可信 ZIP，打开预览并取消，连续做两次 | 每次只弹一次，均可取消，无崩溃、无新增队伍 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U09 社区 ZIP 导入 | 核实来源，选不重名的可信队伍，预览后确认导入 | 队伍出现在本地列表，原队伍未被覆盖 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U10 下载时关闭 | 下载未结束时关闭工坊，再打开 | 宿主可操作，无过期弹窗或重复预览 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U11 退出清理 | 下载时从托盘退出宿主，按第 4 节核查进程 | 对应下载进程退出，无残留 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U12 缩放和跨屏 | 记录分辨率和缩放，在不同缩放的屏幕间移动窗口 | 布局随可用空间调整，搜索、预览和关闭均可用 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
+| U13 设置与队伍 | 重启后与安装前记录比对 WGC/PostMessage 和自定义队伍 | 原设置和原队伍保留 | [ ] PASS　[ ] FAIL　[ ] NOT RUN | ____ |
 
-開啟繁體中文介面，1920×1080、WGC/PostMessage 設定保留。
-記錄宿主／插件版本、候選 SHA-256、來源 commit、時間、結果與錯誤；分享前移除私人資訊。
-以下「自動化」均為 fake transport／離屏 Qt／隔離檔案系統的結果，不能替代本機互動驗收。
+## 3. 离线缓存与手动导入
 
-| ID | 場景 | 已有自動化證據 | HH 宿主驗收 |
+- 有缓存时先读本地数据。列表过期后刷新失败仍保留最后有效数据。列表缓存和队伍 ZIP 分开保存，看到队名不代表已下载 ZIP。
+- 无缓存且离线时无法取得列表。恢复连接后重试，或使用可信镜像快照。无需清空缓存。
+- 手动导入快照时先退出宿主，解压到根目录含 teams.json 的文件夹，可包含 teams 和 codes 子目录。不要直接运行里面的 Python 文件。
+
+~~~powershell
+.\Import-OfflineSnapshot.ps1 -SnapshotDirectory (Read-Host '含 teams.json 的目录')
+~~~
+
+脚本只写入通过检查的缓存。重开工坊后，选择可信队伍，核对预览再确认导入。社区 ZIP 可能包含可执行代码，来源不明或提示覆盖时请取消。没有可信样本时跳过 U09。
+
+## 4. 常见问题与故障排除
+
+**如何确认候选身份？** 清单版本仍为 1.1.4。第 1 节的 ZIP 哈希对应提交 7c60661e21d2bcf82598c2d4d4de505f01a3095b。已安装时可单独读取该次备份回执，无需重新安装。
+
+~~~powershell
+$backup = Read-Host '本次备份目录'
+$receipt = Get-Content -LiteralPath (Join-Path $backup 'receipt.json') -Raw -ErrorAction Stop | ConvertFrom-Json
+$receipt.candidate_sha256
+~~~
+
+对照第 1 节哈希。回执证明当时选用的包，不能证明之后文件未变动。
+
+**已退出仍被预检拦截？** Python 命令行不可读时，脚本可能无法排除宿主仍在运行。以下只读检查也可用于 U11。
+
+~~~powershell
+Get-CimInstance Win32_Process -ErrorAction Stop |
+  Where-Object Name -Match '^pythonw?\.exe$' |
+  Select-Object ProcessId, @{n='Readable';e={![string]::IsNullOrWhiteSpace($_.CommandLine)}},
+    @{n='WorkshopWorker';e={$_.CommandLine -match 'WorkshopData\.py'}}
+~~~
+
+Readable 为 False 时无法判断归属。先检查托盘并正常退出自己能确认的应用。仍无法识别时停止安装，请管理员协助。不要强制结束未知 Python 进程或跳过预检。U11 需比对下载期间和退出后的进程编号，信息不足时不要判为通过。
+
+**raw.githubusercontent.com 超时？** 可检查 HTTPS 端口连通性。
+
+~~~powershell
+Test-NetConnection raw.githubusercontent.com -Port 443 -InformationLevel Quiet
+~~~
+
+True 只代表端口可达。检查网络、代理和防火墙策略后重试。离线时按第 3 节处理。分享错误前移除用户名、私人路径、UID 和队伍内容。
+
+**目标目录被拒绝？** 确认 working 下有 config.py、src/char/CharFactory.py 和 ok/ui/qt/kit/dialogs.py，已有插件的 manifest.json 应标识 ok_team_workshop。请核实安装位置，不要修改标识来通过检查。
+
+## 5. 备份及还原
+
+安装脚本备份原插件并生成逐文件校验清单。默认位置为 %LOCALAPPDATA%\ok-team-workshop\candidate-backups 下的时间戳目录。插件备份不代替个人设置和队伍备份。
+
+退出宿主和托盘，在交付脚本目录中运行。核对回执中的工作目录和预检输出。
+
+~~~powershell
+$backup = Read-Host '安装时记录的完整备份目录'
+$receipt = Get-Content -LiteralPath (Join-Path $backup 'receipt.json') -Raw -ErrorAction Stop | ConvertFrom-Json
+$root = $receipt.working_root
+$root
+.\Restore-OriginalPlugin.ps1 -BackupDirectory $backup -WorkingRoot $root -WhatIf
+~~~
+
+确认目标正确且预检成功后执行。还原会核验原文件清单并保留候选副本，不清除缓存或撤销手动导入的队伍。失败时保留备份和错误记录。
+
+~~~powershell
+.\Restore-OriginalPlugin.ps1 -BackupDirectory $backup -WorkingRoot $root
+~~~
+
+## 6. 完整工程验证矩阵（附录）
+
+以下保留原交付时的 A01–A20 结果和当时的实机状态。自动化使用隔离文件系统、离屏 Qt 或模拟网络。模拟故障和模拟缩放不能证明真实网络或物理跨屏表现。普通用户无需执行故障注入。最新实机记录见 HH-UAT-RESULTS.md。
+
+| ID | 场景 | 原自动化证据 | 原实机状态 |
 |---|---|---|---|
-| A01 | 無快取、連線正常 | PASS：fake HTTP，54 隊／82 份 | 待測 |
-| A02 | 無快取、離線 | PASS：明確失敗與重試文字 | 待測 |
-| A03 | 有快取、連線正常 | PASS：先讀快取、手動刷新 | 待測 |
-| A04 | 有快取、離線 | PASS：無網路也能讀取 | 待測 |
-| A05 | 過期快取、離線 | PASS：先舊資料、失敗不取代 | 待測 |
-| A06 | 主源失敗、備援成功 | PASS：timeout／DNS／refused／404／429／500 | 待測 |
-| A07 | 全鏡像 timeout | PASS：有限嘗試、硬期限停止 | 待測 |
-| A08 | 快取損毀 | PASS：摘要、schema、JSON 等損毀復原 | 待測 |
-| A09 | 下載 JSON 無效 | PASS：不取代最後有效資料 | 待測 |
-| A10 | 原子寫入中斷 | PASS：模擬 replace 失敗，舊資料保留 | 待測 |
-| A11 | 重複刷新 | PASS：來源去重、兩個 worker 上限 | 待測 |
-| A12 | 請求途中關閉視窗 | PASS：QObject 銷毀取消與停止 worker | 待測 |
-| A13 | 請求途中退出應用 | PASS：真實 Qt aboutToQuit 與 worker 結束訊號 | 待測 |
-| A14 | 快取 ZIP 預覽匯入 | PASS：原 inspector／預覽／拒絕與確認邊界；不執行 fixture | 待測，只選擇信任的程式碼 |
-| A15 | 無效 ZIP | PASS：非法路徑、損毀 ZIP 拒絕 | 待測 |
-| A16 | 既有設定保留 | PASS：隔離安裝／回復，設定內容相同 | 待測 |
-| A17 | 既有隊伍程式碼保留 | PASS：隔離安裝／回復，程式碼內容相同 | 待測 |
-| A18 | timeout 中 UI heartbeat | PASS：真實 Qt timer 持續觸發 | 待測，拖曳／切換／關閉 |
-| A19 | 打包及更新相容性 | PASS：模組收錄、拒絕缺模組更新包 | 待測，不必為驗收下載不信任版本 |
-| A20 | 非 ASCII／繁中路徑 | PASS：快取與離線快照 | 待測 |
-
-真實網路完全中斷測試可由使用者自行暫時中斷網路；不用修改 hosts、DNS、防火牆或安全軟體。
-切勿以實際網路恰好成功作為唯一通過依據。正式環境若無法直接製造錯誤，可保留 mock 證據並標記宿主項目未驗證。
-
-有快取時目標 <300 ms。用螢幕錄影／時間量測記錄從點擊到資料列顯示的時間，
-同時確認 UI 可操作；不要把離屏測試數字直接當作宿主實測結果。
-確認面板在足夠空間下維持 1100 邏輯像素，縮小父視窗及跨不同縮放螢幕後仍能搜尋、預覽及關閉。
-
-## 還原
-
-完全退出宿主，使用安裝腳本顯示的完整備份路徑：
-
-```powershell
-.\Restore-OriginalPlugin.ps1 -BackupDirectory 'E:\完整備份路徑'
-```
-
-若指定過 `-WorkingRoot`，還原時也指定相同值。還原前會驗證原始檔案 inventory，
-目前候選會移入備份目錄保留；還原不清除使用者隊伍與設定，也不刪除快取。
-驗收失敗請保存候選、備份、雜湊與去識別化錯誤；不要直接覆蓋或刪除備份。
-
-Windows PowerShell scripts require PowerShell 7.0+ (pwsh). The working root must contain config.py, src/char/CharFactory.py and ok/ui/qt/kit/dialogs.py. Existing plugins must identify as ok_team_workshop in manifest.json.
+| A01 | 无缓存、连接正常 | PASS：fake HTTP，54 队／82 份 | 待测 |
+| A02 | 无缓存、离线 | PASS：明确失败与重试文字 | 待测 |
+| A03 | 有缓存、连接正常 | PASS：先读缓存、手动刷新 | 待测 |
+| A04 | 有缓存、离线 | PASS：无网络也能读取 | 待测 |
+| A05 | 过期缓存、离线 | PASS：先旧数据、失败不取代 | 待测 |
+| A06 | 主源失败、备用源成功 | PASS：timeout／DNS／refused／404／429／500 | 待测 |
+| A07 | 全镜像 timeout | PASS：有限尝试、硬期限停止 | 待测 |
+| A08 | 缓存损坏 | PASS：摘要、schema、JSON 等损坏恢复 | 待测 |
+| A09 | 下载 JSON 无效 | PASS：不取代最后有效数据 | 待测 |
+| A10 | 原子写入中断 | PASS：模拟 replace 失败，旧数据保留 | 待测 |
+| A11 | 重复刷新 | PASS：来源去重、两个 worker 上限 | 待测 |
+| A12 | 请求途中关闭窗口 | PASS：QObject 销毁取消与停止 worker | 待测 |
+| A13 | 请求途中退出应用 | PASS：真实 Qt aboutToQuit 与 worker 结束信号 | 待测 |
+| A14 | 缓存 ZIP 预览导入 | PASS：原 inspector／预览／拒绝与确认边界；不执行 fixture | 待测，只选择信任的代码 |
+| A15 | 无效 ZIP | PASS：非法路径、损坏 ZIP 拒绝 | 待测 |
+| A16 | 既有设置保留 | PASS：隔离安装／还原，设置内容相同 | 待测 |
+| A17 | 既有队伍代码保留 | PASS：隔离安装／还原，代码内容相同 | 待测 |
+| A18 | timeout 中 UI heartbeat | PASS：真实 Qt timer 持续触发 | 待测，拖曳／切换／关闭 |
+| A19 | 打包及更新兼容性 | PASS：模块收录、拒绝缺模块更新包 | 待测，不必为验收下载不信任版本 |
+| A20 | 非 ASCII／繁中路径 | PASS：缓存与离线快照 | 待测 |
