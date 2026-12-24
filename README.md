@@ -125,7 +125,10 @@ OK-WW `v3.8.4`（2026-11-17）不仅隐藏了 Plugins 页，还移除了 `src/ch
 | **备用源** | [derek3411888/ok-ww-char-code](https://github.com/derek3411888/ok-ww-char-code) | 主源不可用时自动回退 |
 
 - 镜像为原仓库的静态快照。
-- 索引通过 `raw.githubusercontent.com` 拉取，需要本机能正常访问该域名（索引超时 `15s`，ZIP 超时 `30s`）；所有源不可用时会明确报错，不会静默显示空列表。
+- 索引仍通过 `raw.githubusercontent.com` 拉取；首次无缓存且所有源不可用时会明确报错，不会静默显示空列表。
+- 本开发分支已将工坊请求移至独立后台进程，并加入持久缓存、离线回退和手动刷新。
+  socket timeout 为 `15s`，整个任务期限为 `40s`；缓存默认 `24h` 后后台更新。
+  详细行为、缓存位置和本地镜像导入见 [离线工坊说明](docs/OFFLINE-WORKSHOP.md)。
 
 ---
 

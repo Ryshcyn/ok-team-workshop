@@ -1,0 +1,2 @@
+# Test-only dependency. The installed OK-WW host already supplies PySide6.
+PySide6-Essentials==6.8.3

@@ -9,8 +9,9 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
-    "WorkshopTab.py", "TeamCodeCompat.py", "WorkshopExtras.py", "vendor/CustomCharLoader.py",
+    "WorkshopTab.py", "WorkshopData.py", "WorkshopJobs.py", "TeamCodeCompat.py", "WorkshopExtras.py", "vendor/CustomCharLoader.py",
     "manifest.json", "README.md", "NOTICE.md", "LOCAL_PATCH.md", "LICENSE.txt", "CHANGELOG.md",
+    "docs/OFFLINE-WORKSHOP.md",
 )
 IMAGES = ("docs/images/workshop-list.webp", "docs/images/team-code.webp")
 COMPAT_MARKERS = ("# >>> ok-workshop compatibility", "# >>> ok-workshop extras")
@@ -52,7 +53,7 @@ def check_translations(page):
     return len(used)
 
 
-def build(tag=None):
+def build(tag=None, output_dir=None):
     manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8-sig"))
     version = manifest["version"]
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
@@ -69,9 +70,11 @@ def build(tag=None):
     missing = [name for name in FILES + IMAGES if not (ROOT / name).is_file()]
     if missing:
         raise ValueError(f"Missing plugin files: {missing}")
-    out = ROOT / "dist"
-    out.mkdir(exist_ok=True)
+    out = Path(output_dir) if output_dir else ROOT / "dist"
+    out.mkdir(parents=True, exist_ok=True)
     archive = out / f"ok-team-workshop-{version}.zip"
+    if archive.exists() or archive.with_suffix('.zip.sha256').exists():
+        raise FileExistsError(f"Build output already exists: {archive}")
     # Wrap the tree in the folder ok-ww expects: scan_import_folders() requires
     # ok_import/<manifest file_name>/, and extracting the zip by its own name
     # would otherwise produce that hyphenated name. The host importer and the
@@ -97,4 +100,6 @@ def build(tag=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", help="Optional release tag, e.g. v1.0.0")
-    build(parser.parse_args().tag)
+    parser.add_argument("--output-dir", type=Path, help="Fresh output directory (default: dist)")
+    args = parser.parse_args()
+    build(args.tag, args.output_dir)

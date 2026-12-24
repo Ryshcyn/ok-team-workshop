@@ -303,6 +303,12 @@ def merge_local_build(archive, plugin_dir):
     workshop = files.get('WorkshopTab.py')
     if workshop is None:
         raise ValueError('下载的压缩包里没有 WorkshopTab.py')
+    # Never graft new transport modules onto an incompatible page or silently
+    # downgrade this offline build. A future release must ship the complete API.
+    if (plugin_dir / 'WorkshopJobs.py').is_file():
+        if ('WORKSHOP_JOBS' not in workshop.decode('utf-8')
+                or not {'WorkshopData.py', 'WorkshopJobs.py'}.issubset(files)):
+            raise ValueError('新版插件缺少离线工坊模块，请手动确认兼容性后更新')
     files['WorkshopTab.py'] = _inject(
         workshop.decode('utf-8'), compat_block, extras_block).encode('utf-8')
     for name in LOCAL_FILES:

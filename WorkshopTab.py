@@ -1,15 +1,14 @@
 # Derived from ok-oldking/ok-wuthering-waves; see NOTICE.md and LICENSE.txt.
 # Modified 2026-11-04: standalone plugin page and GitHub raw data sources.
 import difflib
+import base64
 import importlib.util
 import json
 import re
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from urllib.error import HTTPError
 from urllib.parse import quote, urlparse
-from urllib.request import Request, urlopen
 
 from PySide6.QtCore import QPointF, Qt, QSize, QUrl, Signal
 from PySide6.QtGui import (
@@ -77,6 +76,8 @@ WORKSHOP_TEAM_URL = WORKSHOP_TEAM_URLS[0]
 WORKSHOP_ARCHIVE_HOSTS = {"cfokwwchar.ok-script.com", "raw.githubusercontent.com"}
 WORKSHOP_USER_AGENT = "ok-wuthering-waves"
 logger = Logger.get_logger(__name__)
+WORKSHOP_DATA = _load_workshop_local_module('WorkshopData')
+WORKSHOP_JOBS = _load_workshop_local_module('WorkshopJobs')
 
 # The team list marks each team with a haloed dot, and both switch buttons wear the
 # color of the state they switch to, so the buttons double as the legend for the
@@ -205,6 +206,15 @@ def translate_ui(message):
     # zh_CN (Simplified Chinese), zh_TW (Traditional Chinese), ja_JP (Japanese), ko_KR (Korean), es_ES (Spanish)
     _locale_fallbacks = {
         "zh_CN": {
+            "Loading": "加载中…",
+            "Refresh": "刷新",
+            "Retry": "重试",
+            "Refresh failed": "刷新失败",
+            "Cached / Offline": "缓存 / 离线",
+            "Updated": "已更新",
+            "Last updated: {time}": "上次更新：{time}",
+            "Could not save cache.": "无法保存缓存。",
+            "No cached data. Check your connection or import an offline snapshot.": "没有缓存数据。请检查网络或导入离线快照。",
             "Search by team, character, author or description...": "搜索队伍、角色、作者或描述...",
             "All Characters": "全部角色",
             "Character:": "角色:",
@@ -310,6 +320,15 @@ def translate_ui(message):
             "Success": "成功",
         },
         "zh_TW": {
+            "Loading": "載入中…",
+            "Refresh": "重新整理",
+            "Retry": "重試",
+            "Refresh failed": "重新整理失敗",
+            "Cached / Offline": "快取 / 離線",
+            "Updated": "已更新",
+            "Last updated: {time}": "上次更新：{time}",
+            "Could not save cache.": "無法儲存快取。",
+            "No cached data. Check your connection or import an offline snapshot.": "沒有快取資料。請檢查網路或匯入離線快照。",
             "Search by team, character, author or description...": "搜尋隊伍、角色、作者或說明...",
             "All Characters": "全部角色",
             "Character:": "角色:",
@@ -415,6 +434,15 @@ def translate_ui(message):
             "Success": "成功",
         },
         "ja_JP": {
+            "Loading": "読み込み中…",
+            "Refresh": "更新",
+            "Retry": "再試行",
+            "Refresh failed": "更新に失敗しました",
+            "Cached / Offline": "キャッシュ / オフライン",
+            "Updated": "更新済み",
+            "Last updated: {time}": "最終更新：{time}",
+            "Could not save cache.": "キャッシュを保存できません。",
+            "No cached data. Check your connection or import an offline snapshot.": "キャッシュがありません。接続を確認するかオフラインスナップショットを読み込んでください。",
             "Search by team, character, author or description...": "チーム、キャラクター、作者、説明を検索...",
             "All Characters": "すべてのキャラクター",
             "Character:": "キャラクター:",
@@ -520,6 +548,15 @@ def translate_ui(message):
             "Success": "成功",
         },
         "ko_KR": {
+            "Loading": "불러오는 중…",
+            "Refresh": "새로 고침",
+            "Retry": "다시 시도",
+            "Refresh failed": "새로 고침 실패",
+            "Cached / Offline": "캐시 / 오프라인",
+            "Updated": "업데이트됨",
+            "Last updated: {time}": "마지막 업데이트: {time}",
+            "Could not save cache.": "캐시를 저장할 수 없습니다.",
+            "No cached data. Check your connection or import an offline snapshot.": "캐시가 없습니다. 연결을 확인하거나 오프라인 스냅샷을 가져오세요.",
             "Search by team, character, author or description...": "파티, 캐릭터, 제작자 또는 설명 검색...",
             "All Characters": "모든 캐릭터",
             "Character:": "캐릭터:",
@@ -625,6 +662,15 @@ def translate_ui(message):
             "Success": "성공",
         },
         "es_ES": {
+            "Loading": "Cargando…",
+            "Refresh": "Actualizar",
+            "Retry": "Reintentar",
+            "Refresh failed": "Error al actualizar",
+            "Cached / Offline": "Caché / Sin conexión",
+            "Updated": "Actualizado",
+            "Last updated: {time}": "Última actualización: {time}",
+            "Could not save cache.": "No se pudo guardar la caché.",
+            "No cached data. Check your connection or import an offline snapshot.": "No hay datos en caché. Compruebe la conexión o importe una instantánea sin conexión.",
             "Search by team, character, author or description...": "Buscar por equipo, personaje, autor o descripción...",
             "All Characters": "Todos los personajes",
             "Character:": "Personaje:",
@@ -752,8 +798,8 @@ def show_info_bar(parent, message, title=None, error=False):
 
 
 class TranslatedDialog(Dialog):
-    def __init__(self, parent):
-        super().__init__(parent, "")
+    def __init__(self, parent, **options):
+        super().__init__(parent, "", **options)
 
     def tr(self, message):
         return translate_ui(message)
@@ -788,34 +834,8 @@ def workshop_team_url(team):
     return workshop_team_urls(team)[0]
 
 
-def fetch_workshop_json(urls, limit):
-    """Return the first JSON object that any of the mirror URLs serves."""
-    failures = []
-    for url in urls:
-        logger.info(f"char code workshop request: {url}")
-        try:
-            with urlopen(Request(url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=15) as response:
-                content = response.read(limit + 1)
-        except HTTPError as error:
-            failures.append(f"{url}: HTTP {error.code}")
-            continue
-        except OSError as error:
-            failures.append(f"{url}: {error}")
-            continue
-        if len(content) > limit:
-            raise ValueError(translate_ui("Workshop response is too large."))
-        try:
-            return json.loads(content.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            failures.append(f"{url}: invalid JSON")
-            continue
-    logger.warning(f"char code workshop sources failed: {failures}")
-    raise ValueError(translate_ui(
-        "Workshop data source is unavailable. The original repository is offline and no mirror responded."))
-
-
-def fetch_all_workshop_teams():
-    payload = fetch_workshop_json(WORKSHOP_INDEX_URLS, 5_000_000)
+def workshop_codes_from_index(payload):
+    """Flatten already validated data; transport belongs to WorkshopJobs."""
     if not isinstance(payload, dict) or not isinstance(payload.get("teams"), list):
         raise ValueError(translate_ui("Workshop response is invalid."))
 
@@ -836,19 +856,7 @@ def fetch_all_workshop_teams():
                 item["members"] = members
             all_codes.append(item)
 
-    return sorted(all_codes, key=lambda code: int(code.get("timestamp") or 0), reverse=True)
-
-
-def fetch_workshop_codes(team):
-    expected_members = sorted((get_english_char_name(name) for name in normalize_team(team)), key=str.casefold)
-    payload = fetch_workshop_json(workshop_team_urls(team), 2_000_000)
-    if not isinstance(payload, dict) or not isinstance(payload.get("codes"), list):
-        raise ValueError(translate_ui("Workshop response is invalid."))
-    members = payload.get("members")
-    if members is not None and sorted(members, key=str.casefold) != expected_members:
-        raise ValueError(translate_ui("Workshop returned a different team."))
-    codes = [code for code in payload["codes"] if isinstance(code, dict)]
-    return sorted(codes, key=lambda code: int(code.get("timestamp") or 0), reverse=True)
+    return sorted(all_codes, key=lambda code: float(code.get("timestamp") or 0), reverse=True)
 
 
 def format_workshop_local_time(code, date_only=False):
@@ -985,11 +993,16 @@ class WorkshopDialog(TranslatedDialog):
     import_requested = Signal(object)
 
     def __init__(self, codes, team_name=None, parent=None):
-        super().__init__(parent)
+        # Dialog.open() uses the constructor width again on every fit.
+        try:
+            super().__init__(parent, width=1100)
+        except TypeError as error:
+            if "unexpected keyword argument 'width'" not in str(error):
+                raise
+            super().__init__(parent)
         self.all_codes = list(codes)
         self.filtered_codes = list(codes)
-        self.panel.setFixedWidth(1100)
-        self.panel.setMinimumHeight(560)
+        self._screen_handle = None
         if team_name:
             title = self.tr("{team_name} - Team Workshop").format(team_name=team_name)
         else:
@@ -1005,7 +1018,7 @@ class WorkshopDialog(TranslatedDialog):
         self.search_edit.textChanged.connect(self._apply_filter)
 
         self.char_filter_combo = ComboBox(parent=self.panel)
-        self.char_filter_combo.setMinimumWidth(160)
+        self.char_filter_combo.setMinimumWidth(100)
         self.char_filter_combo.addItem(self.tr("All Characters"), userData="")
 
         all_chars = set()
@@ -1049,11 +1062,15 @@ class WorkshopDialog(TranslatedDialog):
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Interactive)
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Interactive)
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Fixed)
+        self.table.horizontalHeader().setMinimumSectionSize(80)
+        self._compact_columns = None
+        self._automatic_widths = {}
         self.table.setColumnWidth(0, 185)
         self.table.setColumnWidth(2, 130)
         self.table.setColumnWidth(3, 85)
         self.table.setColumnWidth(4, 120)
         self.table.setColumnWidth(5, 80)
+        self.table.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.table.setStyleSheet("QTableView::item { padding-left: 5px; padding-right: 5px; }")
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
 
@@ -1066,7 +1083,150 @@ class WorkshopDialog(TranslatedDialog):
 
         self.ok_button.setText(self.tr("Close"))
         self.set_cancel_visible(False)
+        status_row = QHBoxLayout()
+        self.status_label = QLabel(self.tr("Loading"), self.panel)
+        self.status_label.setWordWrap(True)
+        self.refresh_button = Button(self.tr("Refresh"))
+        self.refresh_button.clicked.connect(self._refresh_workshop)
+        status_row.addWidget(self.status_label, 1)
+        status_row.addWidget(self.refresh_button)
+        self.body.addLayout(status_row)
+        self._ticket = None
+        self._archive_ticket = None
+        self._has_data = bool(codes)
         self._apply_filter()
+
+    def start_loading(self):
+        self._load_workshop(False)
+
+    def _refresh_workshop(self):
+        self._load_workshop(True)
+
+    def _load_workshop(self, refresh):
+        if self._ticket is not None and self._ticket.active:
+            return
+        self.refresh_button.setEnabled(False)
+        self.status_label.setText(self.tr("Loading"))
+        try:
+            self._ticket = WORKSHOP_JOBS.manager(QApplication.instance()).request(
+                {"kind": "index", "urls": WORKSHOP_INDEX_URLS, "refresh": refresh}, self)
+            self._ticket.message.connect(self._workshop_message)
+            self._ticket.finished.connect(self._workshop_finished)
+        except Exception:
+            self._workshop_message({"state": "failed"})
+            self._workshop_finished()
+
+    def _workshop_message(self, message):
+        if message["state"] == "failed":
+            text = self.tr("Refresh failed") if self._has_data else self.tr("No cached data. Check your connection or import an offline snapshot.")
+            if self._has_data:
+                text += " · " + self.tr("Cached / Offline")
+                if hasattr(self, "_last_updated"):
+                    text += " · " + self._last_updated
+            self.status_label.setText(text)
+            self.refresh_button.setText(self.tr("Retry"))
+            return
+        try:
+            content = base64.b64decode(message["content"], validate=True)
+            source = WORKSHOP_DATA.source_identity("index", WORKSHOP_INDEX_URLS)
+            payload = WORKSHOP_DATA.validate_content(source, content)
+            self.all_codes = workshop_codes_from_index(payload)
+            selected = self.char_filter_combo.currentData()
+            self.char_filter_combo.blockSignals(True)
+            self.char_filter_combo.clear()
+            self.char_filter_combo.addItem(self.tr("All Characters"), userData="")
+            names = {name for code in self.all_codes for name in code.get("members", [])}
+            for name in sorted(names, key=lambda value: self.tr(get_english_char_name(value)).casefold()):
+                self.char_filter_combo.addItem(self.tr(get_english_char_name(name)), userData=name)
+            index = self.char_filter_combo.findData(selected)
+            self.char_filter_combo.setCurrentIndex(max(0, index))
+            self.char_filter_combo.blockSignals(False)
+            self._has_data = True
+            self._apply_filter()
+            state = self.tr("Cached / Offline") if message["state"] == "cached" else self.tr("Updated")
+            stamp = datetime.fromtimestamp(message["refreshed"]).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+            self._last_updated = self.tr("Last updated: {time}").format(time=stamp)
+            self.status_label.setText(state + " · " + self._last_updated)
+            if message.get("cache_write_failed"):
+                self.status_label.setText(self.status_label.text() + " · " + self.tr("Could not save cache."))
+            self.refresh_button.setText(self.tr("Refresh"))
+        except Exception:
+            self.char_filter_combo.blockSignals(False)
+            self._workshop_message({"state": "failed"})
+
+    def _workshop_finished(self):
+        self.refresh_button.setEnabled(True)
+
+    def cancel_requests(self):
+        self._archive_pending = False
+        for ticket in (self._ticket, self._archive_ticket):
+            if ticket is not None:
+                ticket.cancel()
+
+    @staticmethod
+    def panel_rect(bounds):
+        # Both the window and QScreen already report logical pixels.
+        margin = min(24, bounds.width() // 12, bounds.height() // 12)
+        rect = bounds.adjusted(margin, margin, -margin, -margin)
+        rect.setWidth(min(1100, rect.width()))
+        rect.setHeight(min(820, rect.height()))
+        rect.moveCenter(bounds.center())
+        return rect
+
+    def _visible_bounds(self):
+        window = self.parentWidget()
+        visible = window.rect()
+        screen = window.screen()
+        if screen:
+            available = screen.availableGeometry()
+            available.moveTopLeft(window.mapFromGlobal(available.topLeft()))
+            overlap = visible.intersected(available)
+            if not overlap.isEmpty():
+                visible = overlap
+        return visible
+
+    def _fit(self):
+        # Keep the host overlay and focus lifecycle. Only this panel needs
+        # additional constraints for height and partially off-screen parents.
+        fit = getattr(super(), "_fit", None)
+        if fit:
+            fit()
+        else:
+            self.setGeometry(self.parentWidget().rect())
+        rect = self.panel_rect(self._visible_bounds())
+        self.panel.setFixedSize(rect.size())
+        self.panel.move(rect.topLeft())
+        compact = rect.width() < 960
+        if self._compact_columns == compact:
+            return
+        # Compare with the last width actually assigned, not the new preset.
+        # A user width may coincide with the default for the other density.
+        self._compact_columns = compact
+        for column, normal, narrow in ((0, 185, 135), (2, 130, 95), (3, 85, 80), (4, 120, 105)):
+            last = self._automatic_widths.get(column)
+            if last is not None and self.table.columnWidth(column) != last:
+                continue
+            self.table.setColumnWidth(column, narrow if compact else normal)
+            self._automatic_widths[column] = self.table.columnWidth(column)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        handle = self.parentWidget().windowHandle()
+        if handle and handle is not self._screen_handle:
+            self._screen_handle = handle
+            handle.screenChanged.connect(self._screen_changed)
+        self._fit()
+
+    def _screen_changed(self, _screen):
+        if self.isVisible():
+            self._fit()
+
+    def eventFilter(self, watched, event):
+        from PySide6.QtCore import QEvent
+        if (watched is self.parentWidget() and self.isVisible()
+                and event.type() in (QEvent.Type.Move, getattr(QEvent.Type, "DevicePixelRatioChange", None))):
+            self._fit()
+        return super().eventFilter(watched, event)
 
     def _team_display_text(self, code):
         members = code.get("members")
@@ -1140,6 +1300,8 @@ class WorkshopDialog(TranslatedDialog):
                 if column == 1:
                     # Hovering shows the original full multi-line description without loss
                     item.setToolTip(raw_desc)
+                else:
+                    item.setToolTip(str(value))
                 self.table.setItem(row, column, item)
 
             # Cell widget with container and layout to ensure button is neatly centered
@@ -1148,7 +1310,12 @@ class WorkshopDialog(TranslatedDialog):
             container_layout.setContentsMargins(0, 2, 0, 2)
             container_layout.setAlignment(Qt.AlignCenter)
             button = Button(self.tr("Import"), variant="primary", parent=container)
-            button.setFixedSize(60, 28)
+            width = max(60, button.sizeHint().width())
+            button.setFixedSize(width, max(28, button.sizeHint().height()))
+            if width + 12 > self.table.columnWidth(5):
+                self.table.setColumnWidth(5, width + 12)
+            if button.height() + 6 > self.table.verticalHeader().defaultSectionSize():
+                self.table.verticalHeader().setDefaultSectionSize(button.height() + 6)
             button.clicked.connect(lambda _checked=False, item=code: self.import_requested.emit(item))
             container_layout.addWidget(button)
             self.table.setCellWidget(row, 5, container)
@@ -1876,16 +2043,24 @@ class CharacterCodeTab(CustomTab):
         # An import selects the imported team, so ask before anything is downloaded.
         if not self._guard_unsaved_changes():
             return
-        try:
-            codes = fetch_all_workshop_teams()
-        except Exception as e:
-            show_info_bar(self.window(), str(e), title=self.tr("Workshop Error"), error=True)
+        if getattr(self, "_workshop_dialog", None) is not None:
             return
-        dialog = WorkshopDialog(codes, parent=self.window())
+        dialog = WorkshopDialog([], parent=self.window())
+        self._workshop_dialog = dialog
         dialog.import_requested.connect(lambda code: self._import_workshop_code(code, dialog))
-        dialog.exec()
+        dialog.start_loading()
+        try:
+            dialog.exec()
+        finally:
+            dialog.cancel_requests()
+            self._workshop_dialog = None
+            dialog.deleteLater()
 
     def _import_workshop_code(self, code, parent):
+        if getattr(parent, "_archive_pending", False):
+            return
+        if parent._archive_ticket is not None and parent._archive_ticket.active:
+            return
         url = code.get("rawUrl") or code.get("downloadUrl")
         parsed = urlparse(str(url or ""))
         # Published workshop indexes can still contain the previous server's URLs.
@@ -1896,16 +2071,75 @@ class CharacterCodeTab(CustomTab):
             show_info_bar(parent, self.tr("Workshop download URL is invalid."), title=self.tr("Error"), error=True)
             return
         try:
-            with urlopen(Request(url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=30) as response:
-                content = response.read(20_000_001)
-            if len(content) > 20_000_000:
-                raise ValueError(self.tr("Workshop archive is too large."))
-            with tempfile.TemporaryDirectory() as temp_dir:
-                archive_path = Path(temp_dir) / Path(str(code.get("filename") or "team.zip")).name
-                archive_path.write_bytes(content)
-                self._preview_and_import_archive(archive_path, expected_team=None)
+            WORKSHOP_DATA.validate_url(url, "zip")
+            ticket = WORKSHOP_JOBS.manager(QApplication.instance()).request(
+                {"kind": "zip", "urls": [url]}, parent)
+            parent._archive_ticket = ticket
+            parent._archive_previewed = False
+            # The receiver is a QObject slot; its destruction disconnects safely.
+            ticket.message.connect(self._workshop_archive_message)
+            parent.status_label.setText(self.tr("Loading"))
         except Exception as e:
             show_info_bar(parent, str(e), title=self.tr("Workshop Error"), error=True)
+
+    def _workshop_archive_message(self, message):
+        parent = getattr(self, "_workshop_dialog", None)
+        if parent is None or parent._archive_ticket is None or not parent._archive_ticket.active:
+            return
+        if self.sender() is not parent._archive_ticket:
+            return
+        if message["state"] == "failed":
+            parent.status_label.setText(self.tr("Refresh failed") + (
+                " · " + self.tr("Cached / Offline") if parent._archive_previewed else ""))
+            if parent._archive_previewed:
+                return
+            show_info_bar(parent, self.tr("Workshop data source is unavailable. The original repository is offline and no mirror responded."),
+                          title=self.tr("Workshop Error"), error=True)
+            return
+        # Offer the first valid copy once. An expired ZIP may refresh in the
+        # background, but never replaces the archive currently being previewed.
+        if parent._archive_previewed:
+            return
+        parent._archive_previewed = True
+        # The worker can finish before this callback runs. Reserve the first
+        # result now, but never enter a modal loop from readyRead/finished.
+        from weakref import ref
+        from PySide6.QtCore import QTimer
+        from shiboken6 import isValid
+
+        parent._archive_pending = True
+        owner_ref, dialog_ref, ticket_ref = ref(self), ref(parent), ref(parent._archive_ticket)
+
+        def current():
+            owner, dialog, ticket = owner_ref(), dialog_ref(), ticket_ref()
+            return (owner is not None and isValid(owner) and dialog is not None and isValid(dialog)
+                    and ticket is not None and isValid(ticket) and not ticket.manager.stopping
+                    and getattr(owner, "_workshop_dialog", None) is dialog
+                    and dialog._archive_ticket is ticket and dialog._archive_pending)
+
+        def preview():
+            if not current():
+                return
+            owner, dialog = owner_ref(), dialog_ref()
+            try:
+                content = base64.b64decode(message["content"], validate=True)
+                if len(content) > 20_000_000:
+                    raise ValueError(owner.tr("Workshop archive is too large."))
+                with tempfile.TemporaryDirectory() as temp_dir:
+                    archive_path = Path(temp_dir) / "team.zip"
+                    archive_path.write_bytes(content)
+                    owner._preview_and_import_archive(archive_path, expected_team=None)
+                if current():
+                    state = owner.tr("Cached / Offline") if message["state"] == "cached" else owner.tr("Updated")
+                    dialog.status_label.setText(state)
+            except Exception as error:
+                if current():
+                    show_info_bar(dialog, str(error), title=owner.tr("Workshop Error"), error=True)
+            finally:
+                if current():
+                    dialog._archive_pending = False
+
+        QTimer.singleShot(0, self, preview)
 
     def _preview_and_import_archive(self, archive_path, expected_team=None):
         try:
