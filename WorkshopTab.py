@@ -5,10 +5,13 @@ import importlib.util
 import json
 import re
 import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 from PySide6.QtCore import QPointF, Qt, QSize, QUrl, Signal
@@ -16,8 +19,8 @@ from PySide6.QtGui import (
     QColor, QDesktopServices, QFontMetricsF, QPainter, QPixmap, QTextCursor, QTextFormat, QTextLayout,
 )
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QAbstractItemView, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSplitter, QStyle,
+    QApplication, QFileDialog, QAbstractItemView, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSizePolicy, QSplitter, QStyle,
     QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QTextEdit,
     QVBoxLayout, QWidget,
 )
@@ -26,6 +29,7 @@ from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.feedback import show_toast
 from ok.ui.qt.kit.icons import icon
 from ok.ui.qt.kit.inputs import ComboBox
+from ok.ui.qt.kit.layout import FlowLayout
 from ok.ui.qt.kit.theme import theme
 
 from ok import Logger, og
@@ -63,19 +67,39 @@ from src.char.CustomCharLoader import (
 )
 
 BASE_CHAR_URL = "https://raw.githubusercontent.com/ok-oldking/ok-wuthering-waves/refs/heads/master/src/char/BaseChar.py"
-# The original ok-oldking/ok-ww-char-code repository and its CDN were taken down.
-# These public snapshots are used in order, and the first one that answers wins.
-UPLOAD_TEAM_URL = "https://github.com/yamadafz/ok-ww-char-code"
-WORKSHOP_INDEX_URLS = (
-    "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/teams.json",
-    "https://raw.githubusercontent.com/derek3411888/ok-ww-char-code/main/teams.json",
+# Primary community workshop (wk321425/coco-ww-char-code) plus legacy ok-ww snapshots.
+UPLOAD_TEAM_URL = "https://github.com/wk321425/coco-ww-char-code"
+WORKSHOP_SOURCES = (
+    (
+        "coco-ww",
+        (
+            "https://raw.githubusercontent.com/wk321425/coco-ww-char-code/main/teams.json",
+            "https://cdn.jsdelivr.net/gh/wk321425/coco-ww-char-code@main/teams.json",
+        ),
+    ),
+    (
+        "ok-ww 镜像",
+        (
+            "https://raw.githubusercontent.com/yamadafz/ok-ww-char-code/main/teams.json",
+            "https://raw.githubusercontent.com/derek3411888/ok-ww-char-code/main/teams.json",
+        ),
+    ),
 )
+WORKSHOP_INDEX_URLS = tuple(url for _name, urls in WORKSHOP_SOURCES for url in urls)
 WORKSHOP_TEAM_URLS = tuple(
     url.replace("/teams.json", "/teams/{slug}.json") for url in WORKSHOP_INDEX_URLS)
 WORKSHOP_TEAMS_ALL_URL = WORKSHOP_INDEX_URLS[0]
 WORKSHOP_TEAM_URL = WORKSHOP_TEAM_URLS[0]
-WORKSHOP_ARCHIVE_HOSTS = {"cfokwwchar.ok-script.com", "raw.githubusercontent.com"}
+WORKSHOP_ARCHIVE_HOSTS = {
+    "cfokwwchar.ok-script.com",
+    "raw.githubusercontent.com",
+    "cdn.jsdelivr.net",
+    "github.com",
+    "wk321425.github.io",
+}
 WORKSHOP_USER_AGENT = "ok-wuthering-waves"
+WORKSHOP_CACHE_TTL = 300.0
+_WORKSHOP_CACHE = {"codes": None, "fetched_at": 0.0}
 logger = Logger.get_logger(__name__)
 
 # The team list marks each team with a haloed dot, and both switch buttons wear the
@@ -752,8 +776,8 @@ def show_info_bar(parent, message, title=None, error=False):
 
 
 class TranslatedDialog(Dialog):
-    def __init__(self, parent):
-        super().__init__(parent, "")
+    def __init__(self, parent, width=440):
+        super().__init__(parent, "", width=width)
 
     def tr(self, message):
         return translate_ui(message)
@@ -788,38 +812,64 @@ def workshop_team_url(team):
     return workshop_team_urls(team)[0]
 
 
-def fetch_workshop_json(urls, limit):
-    """Return the first JSON object that any of the mirror URLs serves."""
+def _workshop_proxy_prefix():
+    """Read optional GitHub proxy prefix saved by ok_plugin_workshop if installed."""
+    try:
+        cfg_path = Path.cwd() / "configs" / "ok_plugin_workshop_settings.json"
+        if cfg_path.is_file():
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            prefix = str(data.get("github_proxy") or "").strip()
+            if prefix:
+                if not prefix.startswith(("http://", "https://")):
+                    prefix = "https://" + prefix
+                if not prefix.endswith("/"):
+                    prefix += "/"
+                return prefix
+    except Exception:
+        pass
+    return ""
+
+
+def _workshop_request_urls(url):
+    prefix = _workshop_proxy_prefix()
+    parsed = urlparse(url)
+    if prefix and parsed.scheme == "https" and parsed.netloc.lower() in {"github.com", "raw.githubusercontent.com"}:
+        proxied = prefix + url
+        return (proxied, url)
+    return (url,)
+
+
+def fetch_workshop_json(urls, limit, timeout=8):
+    """Return ``(payload, matched_url)`` from the first responsive URL."""
     failures = []
-    for url in urls:
-        logger.info(f"char code workshop request: {url}")
-        try:
-            with urlopen(Request(url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=15) as response:
-                content = response.read(limit + 1)
-        except HTTPError as error:
-            failures.append(f"{url}: HTTP {error.code}")
-            continue
-        except OSError as error:
-            failures.append(f"{url}: {error}")
-            continue
-        if len(content) > limit:
-            raise ValueError(translate_ui("Workshop response is too large."))
-        try:
-            return json.loads(content.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            failures.append(f"{url}: invalid JSON")
-            continue
+    for base_url in urls:
+        for req_url in _workshop_request_urls(base_url):
+            logger.info(f"char code workshop request: {req_url}")
+            try:
+                with urlopen(Request(req_url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=timeout) as response:
+                    content = response.read(limit + 1)
+            except HTTPError as error:
+                failures.append(f"{req_url}: HTTP {error.code}")
+                continue
+            except OSError as error:
+                failures.append(f"{req_url}: {error}")
+                continue
+            if len(content) > limit:
+                raise ValueError(translate_ui("Workshop response is too large."))
+            try:
+                return json.loads(content.decode("utf-8")), base_url
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                failures.append(f"{req_url}: invalid JSON")
+                continue
     logger.warning(f"char code workshop sources failed: {failures}")
     raise ValueError(translate_ui(
         "Workshop data source is unavailable. The original repository is offline and no mirror responded."))
 
 
-def fetch_all_workshop_teams():
-    payload = fetch_workshop_json(WORKSHOP_INDEX_URLS, 5_000_000)
+def _extract_codes_from_payload(payload, source_name, base_url):
     if not isinstance(payload, dict) or not isinstance(payload.get("teams"), list):
         raise ValueError(translate_ui("Workshop response is invalid."))
-
-    all_codes = []
+    extracted = []
     for team_entry in payload["teams"]:
         if not isinstance(team_entry, dict):
             continue
@@ -834,14 +884,71 @@ def fetch_all_workshop_teams():
                 item["team"] = team_str
             if "members" not in item or not item["members"]:
                 item["members"] = members
+            item["_source"] = source_name
+            item["_base_url"] = base_url
+            extracted.append(item)
+    return extracted
+
+
+def get_cached_workshop_teams():
+    cached = _WORKSHOP_CACHE.get("codes")
+    if cached is not None and (time.monotonic() - float(_WORKSHOP_CACHE.get("fetched_at") or 0.0)) < WORKSHOP_CACHE_TTL:
+        return list(cached)
+    return None
+
+
+def fetch_all_workshop_teams(force_refresh=False):
+    """Fetch coco-ww and ok-ww snapshot sources in parallel with 5-minute memory cache."""
+    if not force_refresh:
+        cached = get_cached_workshop_teams()
+        if cached is not None:
+            return cached
+
+    def _fetch_one(source_name, urls):
+        payload, matched_url = fetch_workshop_json(urls, 5_000_000, timeout=8)
+        return _extract_codes_from_payload(payload, source_name, matched_url)
+
+    ordered_results = {}
+    errors = []
+    with ThreadPoolExecutor(max_workers=len(WORKSHOP_SOURCES)) as pool:
+        futures = {
+            source_name: pool.submit(_fetch_one, source_name, urls)
+            for source_name, urls in WORKSHOP_SOURCES
+        }
+        for source_name, _urls in WORKSHOP_SOURCES:
+            try:
+                ordered_results[source_name] = futures[source_name].result()
+            except Exception as error:
+                errors.append(f"{source_name}: {error}")
+
+    all_codes = []
+    seen = set()
+    for source_name, _urls in WORKSHOP_SOURCES:
+        for item in ordered_results.get(source_name, ()):
+            dedup_key = (
+                str(item.get("filename") or "").casefold(),
+                str(item.get("version") or "").casefold(),
+                str(item.get("author") or "").casefold(),
+                int(item.get("timestamp") or 0),
+            )
+            if dedup_key[0] and dedup_key in seen:
+                continue
+            if dedup_key[0]:
+                seen.add(dedup_key)
             all_codes.append(item)
 
-    return sorted(all_codes, key=lambda code: int(code.get("timestamp") or 0), reverse=True)
+    if not all_codes and errors:
+        raise ValueError(errors[0])
+
+    result = sorted(all_codes, key=lambda code: int(code.get("timestamp") or 0), reverse=True)
+    _WORKSHOP_CACHE["codes"] = result
+    _WORKSHOP_CACHE["fetched_at"] = time.monotonic()
+    return list(result)
 
 
 def fetch_workshop_codes(team):
     expected_members = sorted((get_english_char_name(name) for name in normalize_team(team)), key=str.casefold)
-    payload = fetch_workshop_json(workshop_team_urls(team), 2_000_000)
+    payload, _matched_url = fetch_workshop_json(workshop_team_urls(team), 2_000_000)
     if not isinstance(payload, dict) or not isinstance(payload.get("codes"), list):
         raise ValueError(translate_ui("Workshop response is invalid."))
     members = payload.get("members")
@@ -894,8 +1001,7 @@ class TeamSelectionDialog(TranslatedDialog):
 
 class ExportTeamDialog(TranslatedDialog):
     def __init__(self, default_name, parent=None):
-        super().__init__(parent)
-        self.panel.setFixedWidth(520)
+        super().__init__(parent, width=520)
         self.set_dialog_title(self.tr("Export Team"))
         self.name_edit = QLineEdit(self.panel)
         self.name_edit.setText(default_name)
@@ -933,8 +1039,7 @@ class ExportTeamDialog(TranslatedDialog):
 
 class ImportTeamDialog(TranslatedDialog):
     def __init__(self, manifest, translated_team, parent=None):
-        super().__init__(parent)
-        self.panel.setFixedWidth(560)
+        super().__init__(parent, width=560)
         self.set_dialog_title(self.tr("Import Team"))
         self.add_field(self.tr("Name"), manifest["name"])
         # Description: 固定高度的只读滚动区域，避免长说明撑开导入对话框。
@@ -961,8 +1066,7 @@ class TeamInfoDialog(TranslatedDialog):
     """The team.json an import keeps, so the author's notes stay readable after importing."""
 
     def __init__(self, manifest, translated_team, parent=None):
-        super().__init__(parent)
-        self.panel.setFixedWidth(560)
+        super().__init__(parent, width=560)
         self.set_dialog_title(self.tr("Team Info"))
         self.add_field(self.tr("Name"), manifest.get("name", ""))
         self.add_field(self.tr("Author"), manifest.get("author", ""))
@@ -983,13 +1087,15 @@ class TeamInfoDialog(TranslatedDialog):
 
 class WorkshopDialog(TranslatedDialog):
     import_requested = Signal(object)
+    _codes_loaded = Signal(object)
+    _load_failed = Signal(str)
 
-    def __init__(self, codes, team_name=None, parent=None):
-        super().__init__(parent)
-        self.all_codes = list(codes)
-        self.filtered_codes = list(codes)
-        self.panel.setFixedWidth(1100)
-        self.panel.setMinimumHeight(560)
+    def __init__(self, codes=None, team_name=None, parent=None, *, auto_load=False):
+        super().__init__(parent, width=1120)
+        self.all_codes = list(codes or [])
+        self.filtered_codes = list(self.all_codes)
+        self._loading = False
+        self.panel.setMinimumHeight(520)
         if team_name:
             title = self.tr("{team_name} - Team Workshop").format(team_name=team_name)
         else:
@@ -998,36 +1104,33 @@ class WorkshopDialog(TranslatedDialog):
 
         filter_layout = QHBoxLayout()
         self.search_edit = QLineEdit(self.panel)
+        self.search_edit.setMinimumWidth(200)
         self.search_edit.setPlaceholderText(
             self.tr("Search by team, character, author or description...")
         )
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.textChanged.connect(self._apply_filter)
 
+        self.source_label = QLabel("来源:", self.panel)
+        self.source_filter_combo = ComboBox(parent=self.panel)
+        self.source_filter_combo.setMinimumWidth(116)
+        self.source_filter_combo.currentIndexChanged.connect(self._apply_filter)
+
         self.char_filter_combo = ComboBox(parent=self.panel)
-        self.char_filter_combo.setMinimumWidth(160)
-        self.char_filter_combo.addItem(self.tr("All Characters"), userData="")
-
-        all_chars = set()
-        for code in self.all_codes:
-            for member in code.get("members", []):
-                if member:
-                    all_chars.add(member)
-
-        sorted_chars = sorted(
-            all_chars,
-            key=lambda c: self.tr(get_english_char_name(c)).casefold(),
-        )
-        for char_name in sorted_chars:
-            display_name = self.tr(get_english_char_name(char_name))
-            self.char_filter_combo.addItem(display_name, userData=char_name)
+        self.char_filter_combo.setMinimumWidth(145)
         self.char_filter_combo.currentIndexChanged.connect(self._apply_filter)
+
+        self.refresh_button = Button("刷新", icon="refresh", size="small", parent=self.panel)
+        self.refresh_button.clicked.connect(lambda: self.reload_codes(force_refresh=True))
 
         self.count_label = QLabel("", self.panel)
 
         filter_layout.addWidget(self.search_edit, 1)
+        filter_layout.addWidget(self.source_label)
+        filter_layout.addWidget(self.source_filter_combo)
         filter_layout.addWidget(QLabel(self.tr("Character:"), self.panel))
         filter_layout.addWidget(self.char_filter_combo)
+        filter_layout.addWidget(self.refresh_button)
         filter_layout.addWidget(self.count_label)
         self.body.addLayout(filter_layout)
 
@@ -1050,9 +1153,9 @@ class WorkshopDialog(TranslatedDialog):
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Interactive)
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Fixed)
         self.table.setColumnWidth(0, 185)
-        self.table.setColumnWidth(2, 130)
-        self.table.setColumnWidth(3, 85)
-        self.table.setColumnWidth(4, 120)
+        self.table.setColumnWidth(2, 165)
+        self.table.setColumnWidth(3, 80)
+        self.table.setColumnWidth(4, 108)
         self.table.setColumnWidth(5, 80)
         self.table.setStyleSheet("QTableView::item { padding-left: 5px; padding-right: 5px; }")
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
@@ -1066,7 +1169,112 @@ class WorkshopDialog(TranslatedDialog):
 
         self.ok_button.setText(self.tr("Close"))
         self.set_cancel_visible(False)
+
+        self._codes_loaded.connect(self._on_codes_loaded)
+        self._load_failed.connect(self._on_load_failed)
+        self._rebuild_filter_combos()
         self._apply_filter()
+
+        if auto_load and not self.all_codes:
+            self.reload_codes(force_refresh=False)
+
+    def _rebuild_filter_combos(self):
+        prev_src = self.source_filter_combo.currentData() or ""
+        sources_present = []
+        for code in self.all_codes:
+            src = str(code.get("_source") or "")
+            if src and src not in sources_present:
+                sources_present.append(src)
+        self.source_filter_combo.blockSignals(True)
+        self.source_filter_combo.clear()
+        self.source_filter_combo.addItem("全部来源", userData="")
+        for src in sources_present:
+            self.source_filter_combo.addItem(src, userData=src)
+        idx = self.source_filter_combo.findData(prev_src)
+        self.source_filter_combo.setCurrentIndex(idx if idx >= 0 else 0)
+        self.source_filter_combo.blockSignals(False)
+        show_src = len(sources_present) > 1
+        self.source_label.setVisible(show_src)
+        self.source_filter_combo.setVisible(show_src)
+
+        prev_char = self.char_filter_combo.currentData() or ""
+        all_chars = set()
+        for code in self.all_codes:
+            for member in code.get("members", []):
+                if member:
+                    all_chars.add(member)
+        sorted_chars = sorted(
+            all_chars,
+            key=lambda c: self.tr(get_english_char_name(c)).casefold(),
+        )
+        self.char_filter_combo.blockSignals(True)
+        self.char_filter_combo.clear()
+        self.char_filter_combo.addItem(self.tr("All Characters"), userData="")
+        for char_name in sorted_chars:
+            display_name = self.tr(get_english_char_name(char_name))
+            self.char_filter_combo.addItem(display_name, userData=char_name)
+        c_idx = self.char_filter_combo.findData(prev_char)
+        self.char_filter_combo.setCurrentIndex(c_idx if c_idx >= 0 else 0)
+        self.char_filter_combo.blockSignals(False)
+
+    def reload_codes(self, force_refresh=False):
+        if self._loading:
+            return
+        self._loading = True
+        self.refresh_button.setEnabled(False)
+        self.refresh_button.setText("加载中…")
+        if not self.all_codes:
+            self.table.hide()
+            self.empty_label.setText("正在并行拉取 coco-ww 与镜像工坊数据…")
+            self.empty_label.show()
+            self.count_label.setText("加载中…")
+
+        def _worker():
+            try:
+                codes = fetch_all_workshop_teams(force_refresh=force_refresh)
+                try:
+                    self._codes_loaded.emit(codes)
+                except RuntimeError:
+                    pass
+            except Exception as err:
+                try:
+                    self._load_failed.emit(str(err))
+                except RuntimeError:
+                    pass
+
+        threading.Thread(target=_worker, name="team_workshop_fetch", daemon=True).start()
+
+    def _on_codes_loaded(self, codes):
+        self._loading = False
+        self.refresh_button.setEnabled(True)
+        self.refresh_button.setText("刷新")
+        self.all_codes = list(codes or [])
+        self.empty_label.setText(self.tr("No shared code matches the search criteria."))
+        self._rebuild_filter_combos()
+        self._apply_filter()
+
+    def _on_load_failed(self, error_msg):
+        self._loading = False
+        self.refresh_button.setEnabled(True)
+        self.refresh_button.setText("刷新")
+        if not self.all_codes:
+            self.empty_label.setText(f"加载失败：{error_msg}")
+            self.empty_label.show()
+            self.count_label.setText("")
+        else:
+            show_info_bar(self, error_msg, title=self.tr("Workshop Error"), error=True)
+
+    def _fit(self):
+        self.setGeometry(self.parentWidget().rect())
+        margin = 24
+        max_width = min(self._width, max(640, self.width() - 2 * margin))
+        target_height = min(680, max(440, self.height() - 2 * margin))
+        self.panel.setFixedWidth(max_width)
+        self.panel.setFixedHeight(target_height)
+        self.panel.move(
+            max(margin, (self.width() - self.panel.width()) // 2),
+            max(margin, (self.height() - self.panel.height()) // 2),
+        )
 
     def _team_display_text(self, code):
         members = code.get("members")
@@ -1082,9 +1290,12 @@ class WorkshopDialog(TranslatedDialog):
     def _apply_filter(self):
         query = self.search_edit.text().strip().lower()
         selected_char = self.char_filter_combo.currentData()
+        selected_source = self.source_filter_combo.currentData()
 
         matched = []
         for code in self.all_codes:
+            if selected_source and code.get("_source") != selected_source:
+                continue
             if selected_char:
                 members = [str(m).casefold() for m in code.get("members", [])]
                 if selected_char.casefold() not in members:
@@ -1127,10 +1338,14 @@ class WorkshopDialog(TranslatedDialog):
             # Take only the first non-empty line for a crisp single-line preview in table
             lines = [line.strip() for line in raw_desc.splitlines() if line.strip()]
             desc = lines[0] if lines else ""
+            src_tag = str(code.get("_source") or "")
+            author_text = str(code.get("author", "") or "")
+            if src_tag:
+                author_text = f"{author_text} [{src_tag}]" if author_text else f"[{src_tag}]"
             values = (
                 display_team,
                 desc,
-                code.get("author", ""),
+                author_text,
                 code.get("version", ""),
                 format_workshop_local_time(code, date_only=True),
             )
@@ -1156,8 +1371,7 @@ class WorkshopDialog(TranslatedDialog):
     def _on_row_double_clicked(self, row, _col):
         if 0 <= row < len(self.filtered_codes):
             code = self.filtered_codes[row]
-            dialog = TranslatedDialog(self.window())
-            dialog.panel.setFixedWidth(560)
+            dialog = TranslatedDialog(self.window(), width=560)
             dialog.set_dialog_title(self.tr("Configuration Details"))
             dialog.add_field(self.tr("Team"), self._team_display_text(code))
             dialog.add_field(self.tr("Name"), code.get("name", ""))
@@ -1210,71 +1424,91 @@ class CharacterCodeTab(CustomTab):
         splitter.setChildrenCollapsible(False)
         left = QWidget(splitter)
         left_layout = QVBoxLayout(left)
-        left_layout.setContentsMargins(0, 0, 8, 0)
+        left_layout.setContentsMargins(0, 0, 6, 0)
+        left_layout.setSpacing(6)
         left_layout.addWidget(QLabel(self.tr("Teams")))
         self.team_list = QListWidget(left)
-        self.team_list.setMinimumWidth(210)
+        self.team_list.setMinimumWidth(185)
         self.team_list.setMaximumWidth(300)
         self.team_list.setItemDelegate(TeamListDelegate(self.team_list))
         self.team_list.currentRowChanged.connect(self._team_selected)
         left_layout.addWidget(self.team_list, 1)
+
         self.switch_all_button = Button(translate_ui("Switch All to Built In Code"))
+        self.switch_all_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.switch_all_button.setToolTip(
             translate_ui("Switch every team between imported and built in code"))
         self.switch_all_button.clicked.connect(self._switch_all_code_mode)
         left_layout.addWidget(self.switch_all_button)
-        team_buttons = QVBoxLayout()
-        first_team_button_row = QHBoxLayout()
+
+        team_buttons = QGridLayout()
+        team_buttons.setContentsMargins(0, 0, 0, 0)
+        team_buttons.setSpacing(6)
+        team_buttons.setColumnStretch(0, 1)
+        team_buttons.setColumnStretch(1, 1)
+
         self.create_team_button = Button(self.tr("Create Team"), icon="plus", variant="primary")
         self.create_team_button.clicked.connect(self._create_team)
         self.delete_team_button = Button(self.tr("Delete Team"), icon="trash")
         self.delete_team_button.clicked.connect(self._delete_team)
         self.workshop_button = Button(self.tr("Workshop"), icon="layers")
         self.workshop_button.clicked.connect(self._open_workshop)
-        first_team_button_row.addWidget(self.create_team_button)
-        first_team_button_row.addWidget(self.delete_team_button)
-        second_team_button_row = QHBoxLayout()
         self.import_team_button = Button(self.tr("Import Team"), icon="download")
         self.import_team_button.clicked.connect(self._import_team)
         self.export_team_button = Button(self.tr("Export Selected"), icon="export")
         self.export_team_button.clicked.connect(self._export_team)
-        second_team_button_row.addWidget(self.workshop_button)
-        second_team_button_row.addWidget(self.import_team_button)
-        third_team_button_row = QHBoxLayout()
         self.upload_team_button = Button(self.tr("Upload Team"), icon="github")
         self.upload_team_button.clicked.connect(self._open_upload_team)
-        third_team_button_row.addWidget(self.export_team_button)
-        third_team_button_row.addWidget(self.upload_team_button)
+
+        grid_buttons = (
+            (self.create_team_button, self.delete_team_button),
+            (self.workshop_button, self.import_team_button),
+            (self.export_team_button, self.upload_team_button),
+        )
+        grid_row = 0
         self.export_current_button = None
         if (getattr(og, "app", None) and getattr(og.app, "config", {}).get("debug", False)
                 and (Path.cwd() / ".git").is_dir()):
             self.export_current_button = Button(self.tr("Export Current"), icon="export")
+            self.export_current_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             self.export_current_button.clicked.connect(self._export_current_team)
-            team_buttons.addWidget(self.export_current_button)
-        team_buttons.addLayout(first_team_button_row)
-        team_buttons.addLayout(second_team_button_row)
-        team_buttons.addLayout(third_team_button_row)
+            team_buttons.addWidget(self.export_current_button, grid_row, 0, 1, 2)
+            grid_row += 1
+        for left_btn, right_btn in grid_buttons:
+            left_btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            right_btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            team_buttons.addWidget(left_btn, grid_row, 0)
+            team_buttons.addWidget(right_btn, grid_row, 1)
+            grid_row += 1
         left_layout.addLayout(team_buttons)
 
         right = QWidget(splitter)
         right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(8, 0, 0, 0)
-        top = QHBoxLayout()
-        self.char_image_label = QLabel()
-        self.char_image_label.setFixedSize(52, 52)
+        right_layout.setContentsMargins(6, 0, 0, 0)
+        right_layout.setSpacing(6)
+
+        # Responsive top bar: stays 1 row on normal screens, wraps cleanly on minimum window width
+        top = FlowLayout(spacing=8)
+        char_selector = QWidget(right)
+        char_selector_layout = QHBoxLayout(char_selector)
+        char_selector_layout.setContentsMargins(0, 0, 0, 0)
+        char_selector_layout.setSpacing(6)
+        self.char_image_label = QLabel(char_selector)
+        self.char_image_label.setFixedSize(40, 40)
         self.char_image_label.setAlignment(Qt.AlignCenter)
-        self.member_combo = ComboBox(parent=right)
-        self.member_combo.setMinimumWidth(190)
+        self.member_combo = ComboBox(parent=char_selector)
+        self.member_combo.setMinimumWidth(135)
+        self.member_combo.setMaximumWidth(210)
         self.member_combo.currentIndexChanged.connect(self._member_selected)
-        self.team_info_button = Button(self.tr("Team Info"), icon="info")
+        char_selector_layout.addWidget(self.char_image_label)
+        char_selector_layout.addWidget(self.member_combo)
+
+        self.team_info_button = Button(self.tr("Team Info"), icon="info", size="small", parent=right)
         self.team_info_button.clicked.connect(self._show_team_info)
         self.team_info_button.hide()
-        self.ask_ai_button = Button(self.tr("Ask AI"), icon="chat")
+        self.ask_ai_button = Button(self.tr("Ask AI"), icon="chat", size="small", parent=right)
         self.ask_ai_button.clicked.connect(self._copy_ask_ai_template)
-        top.addWidget(self.char_image_label)
-        top.addWidget(QLabel(self.tr("Character Code")))
-        top.addWidget(self.member_combo)
-        top.addStretch(1)
+        top.addWidget(char_selector)
         top.addWidget(self.team_info_button)
         top.addWidget(self.ask_ai_button)
         right_layout.addLayout(top)
@@ -1290,13 +1524,15 @@ class CharacterCodeTab(CustomTab):
         self.editor.textChanged.connect(self._editor_text_changed)
         right_layout.addWidget(self.editor, 1)
 
-        bottom = QHBoxLayout()
-        self.status_label = QLabel("")
-        self.reset_button = Button(self.tr("Reset to Built In"), icon="refresh")
+        self.status_label = QLabel("", right)
+        self.status_label.setWordWrap(True)
+        right_layout.addWidget(self.status_label)
+
+        bottom = FlowLayout(spacing=8)
+        self.reset_button = Button(self.tr("Reset to Built In"), icon="refresh", size="small", parent=right)
         self.reset_button.clicked.connect(self._switch_code_mode)
-        self.save_button = Button(self.tr("Save"), icon="check", variant="primary")
+        self.save_button = Button(self.tr("Save"), icon="check", variant="primary", size="small", parent=right)
         self.save_button.clicked.connect(self._save_current)
-        bottom.addWidget(self.status_label, 1)
         bottom.addWidget(self.reset_button)
         bottom.addWidget(self.save_button)
         right_layout.addLayout(bottom)
@@ -1876,28 +2112,40 @@ class CharacterCodeTab(CustomTab):
         # An import selects the imported team, so ask before anything is downloaded.
         if not self._guard_unsaved_changes():
             return
-        try:
-            codes = fetch_all_workshop_teams()
-        except Exception as e:
-            show_info_bar(self.window(), str(e), title=self.tr("Workshop Error"), error=True)
-            return
-        dialog = WorkshopDialog(codes, parent=self.window())
+        cached = get_cached_workshop_teams()
+        dialog = WorkshopDialog(cached, parent=self.window(), auto_load=(cached is None))
         dialog.import_requested.connect(lambda code: self._import_workshop_code(code, dialog))
         dialog.exec()
+        dialog.deleteLater()
 
     def _import_workshop_code(self, code, parent):
-        url = code.get("rawUrl") or code.get("downloadUrl")
-        parsed = urlparse(str(url or ""))
+        base_url = str(code.get("_base_url") or WORKSHOP_TEAMS_ALL_URL)
+        raw_url = str(code.get("rawUrl") or code.get("downloadUrl") or "").strip()
+        if not raw_url and code.get("filename"):
+            raw_url = urljoin(base_url, "codes/" + quote(str(code["filename"]), safe="/-_."))
+        elif raw_url and "://" not in raw_url:
+            raw_url = urljoin(base_url, raw_url.lstrip("/"))
+        parsed = urlparse(raw_url)
         # Published workshop indexes can still contain the previous server's URLs.
         if parsed.hostname == "okwwcharcode.ok-script.com":
-            parsed = parsed._replace(netloc=urlparse(WORKSHOP_TEAMS_ALL_URL).netloc)
-            url = parsed.geturl()
+            parsed = parsed._replace(netloc=urlparse(base_url).netloc)
+            raw_url = parsed.geturl()
         if parsed.scheme != "https" or parsed.hostname not in WORKSHOP_ARCHIVE_HOSTS:
             show_info_bar(parent, self.tr("Workshop download URL is invalid."), title=self.tr("Error"), error=True)
             return
         try:
-            with urlopen(Request(url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=30) as response:
-                content = response.read(20_000_001)
+            content = None
+            last_error = None
+            for req_url in _workshop_request_urls(raw_url):
+                try:
+                    with urlopen(Request(req_url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=30) as response:
+                        content = response.read(20_000_001)
+                    break
+                except Exception as err:
+                    last_error = err
+                    continue
+            if content is None:
+                raise last_error or ValueError("Download failed")
             if len(content) > 20_000_000:
                 raise ValueError(self.tr("Workshop archive is too large."))
             with tempfile.TemporaryDirectory() as temp_dir:
@@ -2043,7 +2291,7 @@ class CharacterCodeTab(CustomTab):
             self.char_source_pixmaps[image_path] = pixmap
         if pixmap.isNull():
             return None
-        image = pixmap.copy(x, y, width, height).scaled(48, 48, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        image = pixmap.copy(x, y, width, height).scaled(38, 38, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         self.char_feature_images[label_name] = image
         return image
 

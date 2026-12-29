@@ -34,7 +34,7 @@ _✨ OK-WW 队伍工坊插件 · 社区配队浏览 / 一键导入 / 角色代�
 
 ### ✨ 核心特性
 
-- **工坊浏览与一键导入**：按队伍、角色、作者、描述搜索社区配队，预览确认后一键导入并自动重载。
+- **工坊浏览与一键导入**：聚合 [`wk321425/coco-ww-char-code`](https://github.com/wk321425/coco-ww-char-code) 与 `ok-ww` 历史镜像源，后台并行加载秒开弹窗（支持 5 分钟缓存与来源筛选），预览确认后一键导入并自动重载。
 - **队伍与代码编辑**：支持新建、删除、本地 ZIP 导入/导出；按角色编辑自动化代码（高亮差异），随时可重置回内置代码。
 - **内置 / 导入切换**：支持单个队伍切换或一键切换全部队伍，方便多套配队来回对照。
 - **Ask AI 辅助改代码**：一键复制当前代码与提示词到剪贴板，直接交给 AI 修改。
@@ -119,13 +119,13 @@ OK-WW `v3.8.4`（2026-11-17）不仅隐藏了 Plugins 页，还移除了 `src/ch
 
 原官方配队仓库 `ok-oldking/ok-ww-char-code` 及其 CDN 已于 2026 年 11 月下线（返回 404），插件目前读取社区抢救镜像：
 
-| 优先级 | 镜像仓库 | 说明 |
+| 优先级 | 数据源仓库 | 说明 |
 | :---: | :--- | :--- |
-| **主源** | [yamadafz/ok-ww-char-code](https://github.com/yamadafz/ok-ww-char-code) | 2026-11-08 快照，约 50 个队伍 / 72 份代码 |
-| **备用源** | [derek3411888/ok-ww-char-code](https://github.com/derek3411888/ok-ww-char-code) | 主源不可用时自动回退 |
+| **主源** | [wk321425/coco-ww-char-code](https://github.com/wk321425/coco-ww-char-code) | 持续维护的社区配队仓库（`raw.githubusercontent.com` + `cdn.jsdelivr.net` 双地址回退） |
+| **补充镜像** | [yamadafz/ok-ww-char-code](https://github.com/yamadafz/ok-ww-char-code) / [derek3411888/ok-ww-char-code](https://github.com/derek3411888/ok-ww-char-code) | 2026-11-08 历史快照，与主源并发聚合去重 |
 
-- 镜像为原仓库的静态快照。
-- 索引通过 `raw.githubusercontent.com` 拉取，需要本机能正常访问该域名（索引超时 `15s`，ZIP 超时 `30s`）；所有源不可用时会明确报错，不会静默显示空列表。
+- 点击「工坊」后弹窗立即打开，后台并发拉取多个数据源（单源超时 `8s`），并缓存 `5` 分钟（可随时点弹窗右上角「刷新」）。
+- 若安装了 [OK-WW 插件工坊 (`ok-plugin-workshop`)](https://github.com/Ryshcyn/ok-plugin-workshop) 并设置了 GitHub 代理前缀，队伍工坊会自动复用该代理拉取列表和下载压缩包。
 
 ---
 
