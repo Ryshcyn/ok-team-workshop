@@ -14,15 +14,16 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
-from PySide6.QtCore import QPointF, Qt, QSize, QUrl, Signal
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QSize, QUrl, Signal
 from PySide6.QtGui import (
-    QColor, QDesktopServices, QFontMetricsF, QPainter, QPixmap, QTextCursor, QTextFormat, QTextLayout,
+    QColor, QDesktopServices, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPalette,
+    QPixmap, QTextCursor, QTextFormat, QTextLayout,
 )
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QAbstractItemView, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSizePolicy, QSplitter, QStyle,
-    QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTableWidgetItem, QTextEdit,
-    QVBoxLayout, QWidget,
+    QApplication, QCheckBox, QFileDialog, QAbstractItemView, QGridLayout, QHBoxLayout,
+    QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSizePolicy,
+    QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTableWidgetItem,
+    QTextEdit, QVBoxLayout, QWidget,
 )
 from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.kit.dialogs import Dialog
@@ -56,6 +57,7 @@ except Exception as compat_error:  # a compatibility problem must never hide the
     Logger.get_logger(__name__).error('team code compatibility install failed', compat_error)
 # <<< ok-workshop compatibility
 
+from src.char.BaseChar import CharType
 from src.char.CharFactory import apply_team_char_classes, char_dict
 from src.char.CustomCharLoader import (
     TEAM_CODE_MODE_BUILTIN, TEAM_CODE_MODE_IMPORT, TEAM_CODE_STATE_NONE,
@@ -115,6 +117,30 @@ STATE_DOT_SIZE = 14
 STATE_DOT_CORE_SIZE = 8
 STATE_DOT_HALO_ALPHA = 60
 TEAM_CODE_STATE_ROLE = Qt.UserRole + 1
+TEAM_AVATAR_SIZE = 26
+TEAM_AVATAR_GAP = 3
+TEAM_AVATARS_ROLE = Qt.UserRole + 2
+
+WORKSHOP_SCENE_ORDER = ("matrix", "tower", "wastes", "farm4c", "general")
+WORKSHOP_SCENE_KEYS = {
+    "matrix": "Matrix",
+    "tower": "Tower",
+    "wastes": "Wastes",
+    "farm4c": "Farm 4C",
+    "general": "General",
+}
+ROVER_FORM_BADGES = {
+    "spectro": ("光", "#D49B1A"),
+    "aero": ("风", "#269B78"),
+    "havoc": ("暗", "#8A46B8"),
+    "electro": ("雷", "#7B52D6"),
+}
+_ROVER_FORM_HINTS = (
+    ("spectro", ("光主", "衍射主", "光漂", "spectro")),
+    ("aero", ("风主", "气动主", "风漂", "aero")),
+    ("havoc", ("暗主", "湮灭主", "暗漂", "havoc")),
+    ("electro", ("雷主", "导电主", "雷漂", "electro")),
+)
 
 
 def _state_colors(state):
@@ -232,6 +258,22 @@ def translate_ui(message):
             "Search by team, character, author or description...": "搜索队伍、角色、作者或描述...",
             "All Characters": "全部角色",
             "Character:": "角色:",
+            "Scene": "场景",
+            "All Scenes": "全部场景",
+            "All Sources": "全部来源",
+            "Refresh": "刷新",
+            "Loading...": "加载中…",
+            "Current team only ({count})": "只看当前队伍({count})",
+            "Current team: {team}": "当前队伍：{team}",
+            "Matrix": "矩阵",
+            "Tower": "深塔",
+            "Wastes": "海墟",
+            "Farm 4C": "刷4C",
+            "General": "通用",
+            "Anna": "安娜",
+            "Lily": "莉莉",
+            "Qingxiao": "清宵",
+            "Suoming": "锁瞑",
             "{count} configurations": "{count} 个配置",
             "No shared code matches the search criteria.": "未找到符合搜索条件的配置。",
             "Team Workshop": "队伍创意工坊",
@@ -337,6 +379,22 @@ def translate_ui(message):
             "Search by team, character, author or description...": "搜尋隊伍、角色、作者或說明...",
             "All Characters": "全部角色",
             "Character:": "角色:",
+            "Scene": "場景",
+            "All Scenes": "全部場景",
+            "All Sources": "全部來源",
+            "Refresh": "重新整理",
+            "Loading...": "載入中…",
+            "Current team only ({count})": "只看目前隊伍({count})",
+            "Current team: {team}": "目前隊伍：{team}",
+            "Matrix": "矩陣",
+            "Tower": "深塔",
+            "Wastes": "海墟",
+            "Farm 4C": "刷4C",
+            "General": "通用",
+            "Anna": "安娜",
+            "Lily": "莉莉",
+            "Qingxiao": "清宵",
+            "Suoming": "鎖瞑",
             "{count} configurations": "{count} 個設定",
             "No shared code matches the search criteria.": "未找到符合搜尋條件的設定。",
             "Team Workshop": "隊伍工作坊",
@@ -442,6 +500,18 @@ def translate_ui(message):
             "Search by team, character, author or description...": "チーム、キャラクター、作者、説明を検索...",
             "All Characters": "すべてのキャラクター",
             "Character:": "キャラクター:",
+            "Scene": "シーン",
+            "All Scenes": "すべてのシーン",
+            "All Sources": "すべてのソース",
+            "Refresh": "更新",
+            "Loading...": "読み込み中…",
+            "Current team only ({count})": "現在のチームのみ({count})",
+            "Current team: {team}": "現在のチーム：{team}",
+            "Matrix": "マトリクス",
+            "Tower": "逆境深塔",
+            "Wastes": "廃墟",
+            "Farm 4C": "4C周回",
+            "General": "汎用",
             "{count} configurations": "{count} 件の構成",
             "No shared code matches the search criteria.": "検索条件に一致する共有コードが見つかりません。",
             "Team Workshop": "チームワークショップ",
@@ -547,6 +617,18 @@ def translate_ui(message):
             "Search by team, character, author or description...": "파티, 캐릭터, 제작자 또는 설명 검색...",
             "All Characters": "모든 캐릭터",
             "Character:": "캐릭터:",
+            "Scene": "콘텐츠",
+            "All Scenes": "모든 콘텐츠",
+            "All Sources": "모든 소스",
+            "Refresh": "새로고침",
+            "Loading...": "불러오는 중…",
+            "Current team only ({count})": "현재 파티만({count})",
+            "Current team: {team}": "현재 파티: {team}",
+            "Matrix": "매트릭스",
+            "Tower": "역경의 탑",
+            "Wastes": "폐허",
+            "Farm 4C": "4C 파밍",
+            "General": "범용",
             "{count} configurations": "{count}개 구성",
             "No shared code matches the search criteria.": "검색 조건과 일치하는 공유 코드가 없습니다.",
             "Team Workshop": "파티 창작마당",
@@ -652,6 +734,18 @@ def translate_ui(message):
             "Search by team, character, author or description...": "Buscar por equipo, personaje, autor o descripción...",
             "All Characters": "Todos los personajes",
             "Character:": "Personaje:",
+            "Scene": "Escenario",
+            "All Scenes": "Todos los escenarios",
+            "All Sources": "Todas las fuentes",
+            "Refresh": "Actualizar",
+            "Loading...": "Cargando...",
+            "Current team only ({count})": "Solo equipo actual ({count})",
+            "Current team: {team}": "Equipo actual: {team}",
+            "Matrix": "Matriz",
+            "Tower": "Torre",
+            "Wastes": "Páramo",
+            "Farm 4C": "Farm 4C",
+            "General": "General",
             "{count} configurations": "{count} configuraciones",
             "No shared code matches the search criteria.": "No se encontraron códigos compartidos que coincidan.",
             "Team Workshop": "Taller de equipos",
@@ -970,6 +1064,335 @@ def format_workshop_local_time(code, date_only=False):
         return ""
 
 
+def _label_name(label):
+    if isinstance(label, tuple):
+        label = label[0]
+    return getattr(label, "value", label)
+
+
+class CharAvatarCatalog:
+    """Resolve character tokens (class names or display names) to cached local portrait avatars."""
+
+    def __init__(self, assets_dir=None):
+        self._assets_dir = Path(assets_dir) if assets_dir is not None else Path("assets")
+        self._index_loaded = False
+        self._feature_index = {}
+        self._template_index = {}
+        self._source_pixmaps = {}
+        self._avatar_cache = {}
+        self._feature_cache = {}
+        self._cls_by_token = {}
+        self._labels_by_cls = {}
+        self._char_type_by_cls = {}
+        self._build_char_lookup()
+
+    def _build_char_lookup(self):
+        for label, info in char_dict.items():
+            cls = info["cls"]
+            lbl = _label_name(label)
+            labels = self._labels_by_cls.setdefault(cls.__name__, [])
+            if lbl and lbl not in labels:
+                labels.append(lbl)
+            self._char_type_by_cls.setdefault(cls.__name__, info.get("char_type"))
+            for token in (cls.__name__, get_english_char_name(cls)):
+                if token:
+                    self._cls_by_token[str(token).strip().casefold()] = cls.__name__
+
+    def canonical_name(self, token):
+        text = str(token or "").strip()
+        if not text:
+            return ""
+        return self._cls_by_token.get(text.casefold(), text)
+
+    def role_sort_key(self, token):
+        canonical = self.canonical_name(token)
+        char_type = self._char_type_by_cls.get(canonical)
+        if canonical == "Rover":
+            priority = 2
+        elif char_type == CharType.MAIN_DPS:
+            priority = 0
+        elif char_type == CharType.SUB_DPS:
+            priority = 1
+        elif char_type == CharType.HEALER:
+            priority = 3
+        else:
+            priority = 4
+        return (priority, get_english_char_name(canonical).casefold())
+
+    def _ensure_index(self):
+        if self._index_loaded:
+            return
+        self._index_loaded = True
+        coco_path = self._assets_dir / "coco_annotations.json"
+        if coco_path.is_file():
+            try:
+                data = json.loads(coco_path.read_text(encoding="utf-8"))
+                image_by_id = {image["id"]: image["file_name"] for image in data.get("images", [])}
+                category_by_id = {category["id"]: category["name"] for category in data.get("categories", [])}
+                for annotation in data.get("annotations", []):
+                    name = category_by_id.get(annotation.get("category_id"))
+                    image_name = image_by_id.get(annotation.get("image_id"))
+                    bbox = annotation.get("bbox", [])
+                    if name and image_name and len(bbox) == 4:
+                        self._feature_index[name] = (
+                            coco_path.parent / image_name,
+                            tuple(round(value) for value in bbox),
+                        )
+            except Exception as e:
+                logger.error(f"load char avatar index failed: {e}")
+
+        templates_dir = self._assets_dir / "templates"
+        if templates_dir.is_dir():
+            try:
+                for png in templates_dir.glob("*.png"):
+                    stem = png.stem
+                    # Match "<label>_<W>x<H>_<X>_<Y>.png" used by ok-ww templates
+                    match = re.match(r"^(.+?)_\d+x\d+_\d+_\d+$", stem)
+                    if match:
+                        self._template_index.setdefault(match.group(1), png)
+            except OSError as e:
+                logger.error(f"scan char templates failed: {e}")
+
+    def _raw_label_pixmap(self, label_name):
+        if not label_name:
+            return None
+        self._ensure_index()
+        image_info = self._feature_index.get(label_name)
+        if image_info:
+            image_path, (x, y, width, height) = image_info
+            pixmap = self._source_pixmaps.get(image_path)
+            if pixmap is None:
+                pixmap = QPixmap(str(image_path))
+                self._source_pixmaps[image_path] = pixmap
+            if not pixmap.isNull():
+                return pixmap.copy(x, y, width, height)
+        template_path = self._template_index.get(label_name)
+        if template_path is not None:
+            pixmap = self._source_pixmaps.get(template_path)
+            if pixmap is None:
+                pixmap = QPixmap(str(template_path))
+                self._source_pixmaps[template_path] = pixmap
+            if not pixmap.isNull():
+                return pixmap
+        return None
+
+    def get_feature_pixmap(self, label_name, size=38):
+        if not label_name:
+            return None
+        key = (label_name, size)
+        if key in self._feature_cache:
+            return self._feature_cache[key]
+        raw = self._raw_label_pixmap(label_name)
+        if raw is None or raw.isNull():
+            self._feature_cache[key] = None
+            return None
+        scaled = raw.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self._feature_cache[key] = scaled
+        return scaled
+
+    def get_avatar(self, token, size=TEAM_AVATAR_SIZE, form=None):
+        canonical = self.canonical_name(token)
+        if not canonical:
+            return None
+        norm_form = str(form or "").strip().lower() if canonical == "Rover" else ""
+        if norm_form not in ROVER_FORM_BADGES:
+            norm_form = ""
+        cache_key = (canonical, size, norm_form)
+        if cache_key in self._avatar_cache:
+            return self._avatar_cache[cache_key]
+
+        raw = None
+        for lbl in self._labels_by_cls.get(canonical, ()):
+            raw = self._raw_label_pixmap(lbl)
+            if raw is not None and not raw.isNull():
+                break
+        if raw is None or raw.isNull():
+            self._avatar_cache[cache_key] = None
+            return None
+
+        w, h = raw.width(), raw.height()
+        side = min(w, h)
+        if side > 0 and (w != side or h != side):
+            cx = (w - side) // 2
+            cy = (h - side) // 3
+            raw = raw.copy(cx, cy, side, side)
+
+        dpr = 2
+        px = size * dpr
+        scaled = raw.scaled(px, px, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        out = QPixmap(px, px)
+        out.fill(Qt.transparent)
+
+        painter = QPainter(out)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        radius = max(3, round(size * 0.2)) * dpr
+        clip_path = QPainterPath()
+        clip_path.addRoundedRect(QRectF(0, 0, px, px), radius, radius)
+        painter.setClipPath(clip_path)
+        painter.drawPixmap(0, 0, scaled)
+        painter.setClipping(False)
+
+        painter.setPen(QColor(128, 128, 128, 85))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawRoundedRect(QRectF(0.5, 0.5, px - 1, px - 1), radius, radius)
+
+        if norm_form in ROVER_FORM_BADGES and size >= 20:
+            badge_char, badge_color = ROVER_FORM_BADGES[norm_form]
+            badge_d = max(11, round(size * 0.46)) * dpr
+            badge_rect = QRectF(px - badge_d, px - badge_d, badge_d, badge_d)
+            painter.setPen(QColor(255, 255, 255, 220))
+            painter.setBrush(QColor(badge_color))
+            painter.drawEllipse(badge_rect.adjusted(0.5, 0.5, -0.5, -0.5))
+            font = QFont()
+            font.setPixelSize(max(8, round(badge_d * 0.66)))
+            font.setBold(True)
+            painter.setFont(font)
+            painter.setPen(QColor("#FFFFFF"))
+            painter.drawText(badge_rect, Qt.AlignCenter, badge_char)
+
+        painter.end()
+        out.setDevicePixelRatio(dpr)
+        self._avatar_cache[cache_key] = out
+        return out
+
+
+_CHAR_AVATAR_CATALOG = None
+
+
+def get_char_avatar_catalog():
+    global _CHAR_AVATAR_CATALOG
+    if _CHAR_AVATAR_CATALOG is None:
+        _CHAR_AVATAR_CATALOG = CharAvatarCatalog()
+    return _CHAR_AVATAR_CATALOG
+
+
+def _infer_rover_form(code):
+    haystack = f"{code.get('name') or ''} {code.get('description') or ''}".lower()
+    for form, keywords in _ROVER_FORM_HINTS:
+        if any(keyword in haystack for keyword in keywords):
+            return form
+    return None
+
+
+def workshop_code_scenes(code):
+    details = code.get("details")
+    if not isinstance(details, dict):
+        return []
+    raw_scenes = details.get("scenes")
+    if not isinstance(raw_scenes, list):
+        return []
+    result = []
+    for scene in raw_scenes:
+        key = str(scene or "").strip().lower()
+        if key and key not in result:
+            result.append(key)
+    return result
+
+
+def workshop_scene_label(scene_key):
+    key = str(scene_key or "").strip().lower()
+    tr_key = WORKSHOP_SCENE_KEYS.get(key)
+    return translate_ui(tr_key) if tr_key else str(scene_key)
+
+
+def workshop_code_scene_text(code):
+    scenes = workshop_code_scenes(code)
+    if not scenes:
+        return "—"
+    return "/".join(workshop_scene_label(scene) for scene in scenes)
+
+
+def workshop_code_display_members(code, catalog=None):
+    """Return ``[(member_token, rover_form_or_None), ...]`` in display order."""
+    catalog = catalog or get_char_avatar_catalog()
+    details = code.get("details")
+    if isinstance(details, dict) and isinstance(details.get("members"), list):
+        ordered = []
+        for entry in details["members"]:
+            if not isinstance(entry, dict):
+                continue
+            char_name = str(entry.get("char") or "").strip()
+            if not char_name:
+                continue
+            form = str(entry.get("form") or "").strip().lower() or None
+            if not form and catalog.canonical_name(char_name) == "Rover":
+                form = _infer_rover_form(code)
+            ordered.append((char_name, form))
+        if ordered:
+            return ordered
+
+    members = code.get("members")
+    if isinstance(members, list) and members:
+        raw_members = [str(m).strip() for m in members if str(m or "").strip()]
+    else:
+        raw_team = str(code.get("team") or "")
+        raw_members = [m.strip() for m in raw_team.split(",") if m.strip()]
+
+    sorted_members = sorted(raw_members, key=catalog.role_sort_key)
+    rover_form = _infer_rover_form(code)
+    return [
+        (member, rover_form if catalog.canonical_name(member) == "Rover" else None)
+        for member in sorted_members
+    ]
+
+
+def workshop_code_team_key(code, catalog=None):
+    catalog = catalog or get_char_avatar_catalog()
+    members = code.get("members")
+    if isinstance(members, list) and members:
+        tokens = [str(m).strip() for m in members if str(m or "").strip()]
+    else:
+        tokens = [m.strip() for m in str(code.get("team") or "").split(",") if m.strip()]
+    return frozenset(catalog.canonical_name(token).casefold() for token in tokens if token)
+
+
+class TeamCellDelegate(QStyledItemDelegate):
+    """Paint character portrait avatars next to the team member names in column 0."""
+
+    def paint(self, painter, option, index):
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        text = opt.text
+        opt.text = ""
+        style = opt.widget.style() if opt.widget else QApplication.style()
+        style.drawControl(QStyle.CE_ItemViewItem, opt, painter, opt.widget)
+
+        avatars = index.data(TEAM_AVATARS_ROLE) or ()
+        rect = opt.rect
+        x = rect.left() + 6
+        painted_any = False
+        for pixmap in avatars:
+            if pixmap is not None and not pixmap.isNull():
+                y = rect.y() + (rect.height() - TEAM_AVATAR_SIZE) // 2
+                painter.drawPixmap(x, y, TEAM_AVATAR_SIZE, TEAM_AVATAR_SIZE, pixmap)
+                x += TEAM_AVATAR_SIZE + TEAM_AVATAR_GAP
+                painted_any = True
+        if painted_any:
+            x += 5
+
+        text_rect = QRect(x, rect.y(), max(0, rect.right() - x - 6), rect.height())
+        if text_rect.width() > 0 and text:
+            painter.save()
+            painter.setFont(opt.font)
+            color_role = (
+                QPalette.HighlightedText
+                if (opt.state & QStyle.State_Selected)
+                else QPalette.Text
+            )
+            painter.setPen(opt.palette.color(color_role))
+            elided = opt.fontMetrics.elidedText(text, Qt.ElideRight, text_rect.width())
+            painter.drawText(text_rect, Qt.AlignLeft | Qt.AlignVCenter, elided)
+            painter.restore()
+
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        avatars = index.data(TEAM_AVATARS_ROLE) or ()
+        count = sum(1 for p in avatars if p is not None and not p.isNull())
+        extra = count * (TEAM_AVATAR_SIZE + TEAM_AVATAR_GAP) + (5 if count else 0) + 12
+        return QSize(size.width() + extra, max(size.height(), TEAM_AVATAR_SIZE + 14))
+
+
 class TeamSelectionDialog(TranslatedDialog):
     def __init__(self, characters, defaults, parent=None):
         super().__init__(parent)
@@ -1090,11 +1513,19 @@ class WorkshopDialog(TranslatedDialog):
     _codes_loaded = Signal(object)
     _load_failed = Signal(str)
 
-    def __init__(self, codes=None, team_name=None, parent=None, *, auto_load=False):
-        super().__init__(parent, width=1120)
+    def __init__(self, codes=None, team_name=None, parent=None, *, auto_load=False,
+                 current_team=None, avatar_catalog=None):
+        super().__init__(parent, width=1180)
         self.all_codes = list(codes or [])
         self.filtered_codes = list(self.all_codes)
         self._loading = False
+        self._avatar_catalog = avatar_catalog or get_char_avatar_catalog()
+        self._current_team = tuple(current_team) if current_team else None
+        self._current_team_key = (
+            frozenset(self._avatar_catalog.canonical_name(m).casefold() for m in self._current_team)
+            if self._current_team
+            else None
+        )
         self.panel.setMinimumHeight(520)
         if team_name:
             title = self.tr("{team_name} - Team Workshop").format(team_name=team_name)
@@ -1103,60 +1534,84 @@ class WorkshopDialog(TranslatedDialog):
         self.set_dialog_title(title)
 
         filter_layout = QHBoxLayout()
+        filter_layout.setSpacing(8)
         self.search_edit = QLineEdit(self.panel)
-        self.search_edit.setMinimumWidth(200)
+        self.search_edit.setMinimumWidth(160)
         self.search_edit.setPlaceholderText(
             self.tr("Search by team, character, author or description...")
         )
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.textChanged.connect(self._apply_filter)
 
-        self.source_label = QLabel("来源:", self.panel)
+        self.current_team_checkbox = QCheckBox(self.panel)
+        self.current_team_checkbox.setChecked(False)
+        self.current_team_checkbox.toggled.connect(self._apply_filter)
+        if self._current_team:
+            team_display = ", ".join(
+                self.tr(get_english_char_name(m))
+                for m in sorted(self._current_team, key=self._avatar_catalog.role_sort_key)
+            )
+            self.current_team_checkbox.setToolTip(
+                self.tr("Current team: {team}").format(team=team_display)
+            )
+        else:
+            self.current_team_checkbox.hide()
+
         self.source_filter_combo = ComboBox(parent=self.panel)
-        self.source_filter_combo.setMinimumWidth(116)
+        self.source_filter_combo.setMinimumWidth(104)
         self.source_filter_combo.currentIndexChanged.connect(self._apply_filter)
 
+        self.char_label = QLabel(self.tr("Character:"), self.panel)
         self.char_filter_combo = ComboBox(parent=self.panel)
-        self.char_filter_combo.setMinimumWidth(145)
+        self.char_filter_combo.setMinimumWidth(132)
+        self.char_filter_combo.setIconSize(QSize(18, 18))
         self.char_filter_combo.currentIndexChanged.connect(self._apply_filter)
 
-        self.refresh_button = Button("刷新", icon="refresh", size="small", parent=self.panel)
+        self.scene_filter_combo = ComboBox(parent=self.panel)
+        self.scene_filter_combo.setMinimumWidth(104)
+        self.scene_filter_combo.currentIndexChanged.connect(self._apply_filter)
+
+        self.refresh_button = Button(self.tr("Refresh"), icon="refresh", size="small", parent=self.panel)
         self.refresh_button.clicked.connect(lambda: self.reload_codes(force_refresh=True))
 
         self.count_label = QLabel("", self.panel)
 
         filter_layout.addWidget(self.search_edit, 1)
-        filter_layout.addWidget(self.source_label)
+        filter_layout.addWidget(self.current_team_checkbox)
         filter_layout.addWidget(self.source_filter_combo)
-        filter_layout.addWidget(QLabel(self.tr("Character:"), self.panel))
+        filter_layout.addWidget(self.char_label)
         filter_layout.addWidget(self.char_filter_combo)
+        filter_layout.addWidget(self.scene_filter_combo)
         filter_layout.addWidget(self.refresh_button)
         filter_layout.addWidget(self.count_label)
         self.body.addLayout(filter_layout)
 
         self.table = QTableWidget(self.panel)
-        self.table.setColumnCount(6)
+        self.table.setColumnCount(7)
         self.table.setHorizontalHeaderLabels([
-            self.tr("Team"), self.tr("Description"), self.tr("Author"),
+            self.tr("Team"), self.tr("Scene"), self.tr("Description"), self.tr("Author"),
             self.tr("Version"), self.tr("Modified"), self.tr("Action"),
         ])
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setWordWrap(False)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(40)
+        self.table.verticalHeader().setDefaultSectionSize(42)
         self.table.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Interactive)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Interactive)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Interactive)
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Interactive)
-        self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Fixed)
-        self.table.setColumnWidth(0, 185)
-        self.table.setColumnWidth(2, 165)
-        self.table.setColumnWidth(3, 80)
-        self.table.setColumnWidth(4, 108)
-        self.table.setColumnWidth(5, 80)
+        self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Interactive)
+        self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.Fixed)
+        self.table.setColumnWidth(0, 275)
+        self.table.setColumnWidth(1, 96)
+        self.table.setColumnWidth(3, 148)
+        self.table.setColumnWidth(4, 72)
+        self.table.setColumnWidth(5, 104)
+        self.table.setColumnWidth(6, 78)
+        self.table.setItemDelegateForColumn(0, TeamCellDelegate(self.table))
         self.table.setStyleSheet("QTableView::item { padding-left: 5px; padding-right: 5px; }")
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
 
@@ -1187,47 +1642,66 @@ class WorkshopDialog(TranslatedDialog):
                 sources_present.append(src)
         self.source_filter_combo.blockSignals(True)
         self.source_filter_combo.clear()
-        self.source_filter_combo.addItem("全部来源", userData="")
+        self.source_filter_combo.addItem(self.tr("All Sources"), userData="")
         for src in sources_present:
             self.source_filter_combo.addItem(src, userData=src)
         idx = self.source_filter_combo.findData(prev_src)
         self.source_filter_combo.setCurrentIndex(idx if idx >= 0 else 0)
         self.source_filter_combo.blockSignals(False)
-        show_src = len(sources_present) > 1
-        self.source_label.setVisible(show_src)
-        self.source_filter_combo.setVisible(show_src)
+        self.source_filter_combo.setVisible(len(sources_present) > 1)
 
         prev_char = self.char_filter_combo.currentData() or ""
-        all_chars = set()
+        all_chars = {}
         for code in self.all_codes:
             for member in code.get("members", []):
                 if member:
-                    all_chars.add(member)
+                    canonical = self._avatar_catalog.canonical_name(member)
+                    all_chars.setdefault(canonical.casefold(), canonical)
         sorted_chars = sorted(
-            all_chars,
+            all_chars.values(),
             key=lambda c: self.tr(get_english_char_name(c)).casefold(),
         )
         self.char_filter_combo.blockSignals(True)
         self.char_filter_combo.clear()
         self.char_filter_combo.addItem(self.tr("All Characters"), userData="")
-        for char_name in sorted_chars:
-            display_name = self.tr(get_english_char_name(char_name))
-            self.char_filter_combo.addItem(display_name, userData=char_name)
+        for canonical in sorted_chars:
+            display_name = self.tr(get_english_char_name(canonical))
+            avatar = self._avatar_catalog.get_avatar(canonical, size=18)
+            if avatar is not None and not avatar.isNull():
+                self.char_filter_combo.addItem(QIcon(avatar), display_name, userData=canonical)
+            else:
+                self.char_filter_combo.addItem(display_name, userData=canonical)
         c_idx = self.char_filter_combo.findData(prev_char)
         self.char_filter_combo.setCurrentIndex(c_idx if c_idx >= 0 else 0)
         self.char_filter_combo.blockSignals(False)
+
+        prev_scene = self.scene_filter_combo.currentData() or ""
+        extra_scenes = []
+        for code in self.all_codes:
+            for scene in workshop_code_scenes(code):
+                if scene not in WORKSHOP_SCENE_ORDER and scene not in extra_scenes:
+                    extra_scenes.append(scene)
+        scene_choices = list(WORKSHOP_SCENE_ORDER) + extra_scenes
+        self.scene_filter_combo.blockSignals(True)
+        self.scene_filter_combo.clear()
+        self.scene_filter_combo.addItem(self.tr("All Scenes"), userData="")
+        for scene in scene_choices:
+            self.scene_filter_combo.addItem(workshop_scene_label(scene), userData=scene)
+        s_idx = self.scene_filter_combo.findData(prev_scene)
+        self.scene_filter_combo.setCurrentIndex(s_idx if s_idx >= 0 else 0)
+        self.scene_filter_combo.blockSignals(False)
 
     def reload_codes(self, force_refresh=False):
         if self._loading:
             return
         self._loading = True
         self.refresh_button.setEnabled(False)
-        self.refresh_button.setText("加载中…")
+        self.refresh_button.setText(self.tr("Loading..."))
         if not self.all_codes:
             self.table.hide()
             self.empty_label.setText("正在并行拉取 coco-ww 与镜像工坊数据…")
             self.empty_label.show()
-            self.count_label.setText("加载中…")
+            self.count_label.setText(self.tr("Loading..."))
 
         def _worker():
             try:
@@ -1247,7 +1721,7 @@ class WorkshopDialog(TranslatedDialog):
     def _on_codes_loaded(self, codes):
         self._loading = False
         self.refresh_button.setEnabled(True)
-        self.refresh_button.setText("刷新")
+        self.refresh_button.setText(self.tr("Refresh"))
         self.all_codes = list(codes or [])
         self.empty_label.setText(self.tr("No shared code matches the search criteria."))
         self._rebuild_filter_combos()
@@ -1256,7 +1730,7 @@ class WorkshopDialog(TranslatedDialog):
     def _on_load_failed(self, error_msg):
         self._loading = False
         self.refresh_button.setEnabled(True)
-        self.refresh_button.setText("刷新")
+        self.refresh_button.setText(self.tr("Refresh"))
         if not self.all_codes:
             self.empty_label.setText(f"加载失败：{error_msg}")
             self.empty_label.show()
@@ -1276,30 +1750,59 @@ class WorkshopDialog(TranslatedDialog):
             max(margin, (self.height() - self.panel.height()) // 2),
         )
 
+    def _team_display_members(self, code):
+        return workshop_code_display_members(code, self._avatar_catalog)
+
     def _team_display_text(self, code):
-        members = code.get("members")
-        if members and isinstance(members, list):
-            names = [self.tr(get_english_char_name(m.strip())) for m in members if m.strip()]
-            return ", ".join(names)
-        raw_team = code.get("team", "")
-        if raw_team:
-            names = [self.tr(get_english_char_name(m.strip())) for m in raw_team.split(",") if m.strip()]
-            return ", ".join(names)
-        return ""
+        ordered = self._team_display_members(code)
+        names = [self.tr(get_english_char_name(self._avatar_catalog.canonical_name(m))) for m, _form in ordered]
+        return ", ".join(names)
+
+    def _team_avatars(self, code):
+        ordered = self._team_display_members(code)
+        return [
+            self._avatar_catalog.get_avatar(member, size=TEAM_AVATAR_SIZE, form=form)
+            for member, form in ordered
+        ]
+
+    def _update_current_team_checkbox_label(self, selected_source):
+        if not self._current_team_key:
+            return
+        match_count = 0
+        for code in self.all_codes:
+            if selected_source and code.get("_source") != selected_source:
+                continue
+            if workshop_code_team_key(code, self._avatar_catalog) == self._current_team_key:
+                match_count += 1
+        self.current_team_checkbox.setText(
+            self.tr("Current team only ({count})").format(count=match_count)
+        )
 
     def _apply_filter(self):
         query = self.search_edit.text().strip().lower()
         selected_char = self.char_filter_combo.currentData()
         selected_source = self.source_filter_combo.currentData()
+        selected_scene = self.scene_filter_combo.currentData()
+        only_current_team = bool(self._current_team_key and self.current_team_checkbox.isChecked())
+        selected_char_key = (
+            self._avatar_catalog.canonical_name(selected_char).casefold()
+            if selected_char
+            else ""
+        )
+
+        self._update_current_team_checkbox_label(selected_source)
 
         matched = []
         for code in self.all_codes:
             if selected_source and code.get("_source") != selected_source:
                 continue
-            if selected_char:
-                members = [str(m).casefold() for m in code.get("members", [])]
-                if selected_char.casefold() not in members:
-                    continue
+            team_key = workshop_code_team_key(code, self._avatar_catalog)
+            if only_current_team and team_key != self._current_team_key:
+                continue
+            if selected_char_key and selected_char_key not in team_key:
+                continue
+            if selected_scene and selected_scene not in workshop_code_scenes(code):
+                continue
 
             if query:
                 name = str(code.get("name", "")).lower()
@@ -1308,8 +1811,11 @@ class WorkshopDialog(TranslatedDialog):
                 raw_team = str(code.get("team", "")).lower()
                 display_team = self._team_display_text(code).lower()
                 member_names = " ".join(str(m).lower() for m in code.get("members", []))
-                
-                search_target = f"{name} {author} {description} {raw_team} {display_team} {member_names}"
+                scene_text = workshop_code_scene_text(code).lower()
+
+                search_target = (
+                    f"{name} {author} {description} {raw_team} {display_team} {member_names} {scene_text}"
+                )
                 if query not in search_target:
                     continue
 
@@ -1334,6 +1840,8 @@ class WorkshopDialog(TranslatedDialog):
         self.table.setRowCount(len(codes))
         for row, code in enumerate(codes):
             display_team = self._team_display_text(code)
+            avatars = self._team_avatars(code)
+            scene_text = workshop_code_scene_text(code)
             raw_desc = str(code.get("description", "") or "")
             # Take only the first non-empty line for a crisp single-line preview in table
             lines = [line.strip() for line in raw_desc.splitlines() if line.strip()]
@@ -1344,6 +1852,7 @@ class WorkshopDialog(TranslatedDialog):
                 author_text = f"{author_text} [{src_tag}]" if author_text else f"[{src_tag}]"
             values = (
                 display_team,
+                scene_text,
                 desc,
                 author_text,
                 code.get("version", ""),
@@ -1352,7 +1861,10 @@ class WorkshopDialog(TranslatedDialog):
             for column, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
                 item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-                if column == 1:
+                if column == 0:
+                    item.setData(TEAM_AVATARS_ROLE, avatars)
+                    item.setToolTip(display_team)
+                elif column == 2:
                     # Hovering shows the original full multi-line description without loss
                     item.setToolTip(raw_desc)
                 self.table.setItem(row, column, item)
@@ -1366,7 +1878,7 @@ class WorkshopDialog(TranslatedDialog):
             button.setFixedSize(60, 28)
             button.clicked.connect(lambda _checked=False, item=code: self.import_requested.emit(item))
             container_layout.addWidget(button)
-            self.table.setCellWidget(row, 5, container)
+            self.table.setCellWidget(row, 6, container)
 
     def _on_row_double_clicked(self, row, _col):
         if 0 <= row < len(self.filtered_codes):
@@ -1374,11 +1886,12 @@ class WorkshopDialog(TranslatedDialog):
             dialog = TranslatedDialog(self.window(), width=560)
             dialog.set_dialog_title(self.tr("Configuration Details"))
             dialog.add_field(self.tr("Team"), self._team_display_text(code))
+            dialog.add_field(self.tr("Scene"), workshop_code_scene_text(code))
             dialog.add_field(self.tr("Name"), code.get("name", ""))
             dialog.add_field(self.tr("Author"), code.get("author", ""))
             dialog.add_field(self.tr("Version"), code.get("version", ""))
             dialog.add_field(self.tr("Modified"), format_workshop_local_time(code))
-            
+
             desc_label = QLabel(self.tr("Description"), dialog.panel)
             desc_edit = QTextEdit(dialog.panel)
             desc_edit.setPlainText(code.get("description", ""))
@@ -2112,8 +2625,22 @@ class CharacterCodeTab(CustomTab):
         # An import selects the imported team, so ask before anything is downloaded.
         if not self._guard_unsaved_changes():
             return
+        active_team = self.current_team
+        if active_team is None:
+            detected = self._detected_team()
+            if len(detected) == 3:
+                try:
+                    active_team = normalize_team(detected)
+                except ValueError:
+                    active_team = None
         cached = get_cached_workshop_teams()
-        dialog = WorkshopDialog(cached, parent=self.window(), auto_load=(cached is None))
+        dialog = WorkshopDialog(
+            cached,
+            parent=self.window(),
+            auto_load=(cached is None),
+            current_team=active_team,
+            avatar_catalog=get_char_avatar_catalog(),
+        )
         dialog.import_requested.connect(lambda code: self._import_workshop_code(code, dialog))
         dialog.exec()
         dialog.deleteLater()
@@ -2279,21 +2806,7 @@ class CharacterCodeTab(CustomTab):
     def _get_char_feature_image(self, label_name):
         if not label_name:
             return None
-        if label_name in self.char_feature_images:
-            return self.char_feature_images[label_name]
-        image_info = self.char_feature_index.get(label_name)
-        if not image_info:
-            return None
-        image_path, (x, y, width, height) = image_info
-        pixmap = self.char_source_pixmaps.get(image_path)
-        if pixmap is None:
-            pixmap = QPixmap(str(image_path))
-            self.char_source_pixmaps[image_path] = pixmap
-        if pixmap.isNull():
-            return None
-        image = pixmap.copy(x, y, width, height).scaled(38, 38, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self.char_feature_images[label_name] = image
-        return image
+        return get_char_avatar_catalog().get_feature_pixmap(label_name, size=38)
 
     @staticmethod
     def _label_name(label):
