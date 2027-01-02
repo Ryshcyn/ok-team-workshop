@@ -2030,7 +2030,7 @@ class WorkshopDialog(TranslatedDialog):
             # Cell widget with container and layout to ensure button is neatly centered
             exact_imported, local_info = self._local_import_status(code)
             btn_text = self.tr("Imported") if exact_imported else self.tr("Import")
-            btn_variant = "default" if exact_imported else "primary"
+            btn_variant = "secondary" if exact_imported else "primary"
             container = QWidget(self.table)
             container_layout = QHBoxLayout(container)
             container_layout.setContentsMargins(0, 2, 0, 2)
