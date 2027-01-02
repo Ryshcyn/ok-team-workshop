@@ -29,7 +29,7 @@ from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.feedback import show_toast
 from ok.ui.qt.kit.icons import icon
-from ok.ui.qt.kit.inputs import ComboBox
+from ok.ui.qt.kit.inputs import ComboBox, NumberBox
 from ok.ui.qt.kit.layout import FlowLayout
 from ok.ui.qt.kit.theme import theme
 
@@ -276,6 +276,18 @@ def translate_ui(message):
             "R{refine}": "精{refine}",
             "Already imported this version. Click to re-import.": "本地已导入该版本，点击可重新导入。",
             "Local team has imported code ({info}). Importing will override it.": "本地已有该队伍的导入代码（{info}），导入将覆盖。",
+            "Combat Settings": "战斗设置",
+            "Start combat on F key": "按 F 开始战斗",
+            "Start immediately when pressing physical F in Tower, Matrix, Wastes or domains (Open World and Echo absorb are ignored).": "在深塔 / 矩阵 / 海墟 / 副本中按下物理 F 后，不等锁怪或血条出现直接开打（自动忽略大世界与吸收声骸）。",
+            "Delay after F (s)": "F 之后等待 (秒)",
+            "Wait before starting the rotation to align with enemy spawn (0 = immediate).": "按下 F 到开始跑轴之间的等待秒数，用于对齐刷怪（0 = 按下立即开打，推荐 0.35）。",
+            "No-target grace (s)": "没锁到目标最多撑 (秒)",
+            "Keep running the rotation while waiting for initial lock-on (0 = hold indefinitely).": "按 F 开打后尚未锁到怪时，此时间内不判脱战、不停手找怪（0 = 一直撑到锁到目标）。",
+            "Auto stop & reset on restart": "重开 / 离场自动停手并重置启动轴",
+            "Stop immediately on pause menu or loading screen and reset character instances so the next fight restarts cleanly.": "检测到暂停菜单、重开加载黑屏或战斗结束时自动清空队伍状态，下次按 F 始终从启动轴重跑，无需手动开关自动战斗。",
+            "Combat settings saved.": "战斗设置已保存，立即生效。",
+            "F-start: On ({delay:.2f}s, grace {grace:.0f}s)": "按 F 开打：开启（等 {delay:.2f}s · 保护 {grace:.0f}s）",
+            "F-start: Off": "按 F 开打：关闭",
             "Current team only ({count})": "只看当前队伍({count})",
             "Current team: {team}": "当前队伍：{team}",
             "Matrix": "矩阵",
@@ -410,6 +422,18 @@ def translate_ui(message):
             "R{refine}": "精{refine}",
             "Already imported this version. Click to re-import.": "本機已匯入此版本，點擊可重新匯入。",
             "Local team has imported code ({info}). Importing will override it.": "本機已有該隊伍的匯入程式碼（{info}），匯入將覆寫。",
+            "Combat Settings": "戰鬥設定",
+            "Start combat on F key": "按 F 開始戰鬥",
+            "Start immediately when pressing physical F in Tower, Matrix, Wastes or domains (Open World and Echo absorb are ignored).": "在深塔 / 矩陣 / 海墟 / 副本中按下實體 F 後，不等鎖怪或血條出現直接開打（自動忽略大世界與吸收聲骸）。",
+            "Delay after F (s)": "F 之後等待 (秒)",
+            "Wait before starting the rotation to align with enemy spawn (0 = immediate).": "按下 F 到開始跑軸之間的等待秒數，用於對齊刷怪（0 = 按下立即開打，建議 0.35）。",
+            "No-target grace (s)": "沒鎖到目標最多撐 (秒)",
+            "Keep running the rotation while waiting for initial lock-on (0 = hold indefinitely).": "按 F 開打後尚未鎖到怪時，此時間內不判脫戰、不停手找怪（0 = 一直撐到鎖到目標）。",
+            "Auto stop & reset on restart": "重開 / 離場自動停手並重設啟動軸",
+            "Stop immediately on pause menu or loading screen and reset character instances so the next fight restarts cleanly.": "偵測到暫停選單、重開載入黑畫面或戰鬥結束時自動清空隊伍狀態，下次按 F 始終從啟動軸重跑，無須手動開關自動戰鬥。",
+            "Combat settings saved.": "戰鬥設定已儲存，立即生效。",
+            "F-start: On ({delay:.2f}s, grace {grace:.0f}s)": "按 F 開打：開啟（等 {delay:.2f}s · 保護 {grace:.0f}s）",
+            "F-start: Off": "按 F 開打：關閉",
             "Current team only ({count})": "只看目前隊伍({count})",
             "Current team: {team}": "目前隊伍：{team}",
             "Matrix": "矩陣",
@@ -544,6 +568,18 @@ def translate_ui(message):
             "R{refine}": "ランク{refine}",
             "Already imported this version. Click to re-import.": "このバージョンは導入済みです。クリックして再インポートできます。",
             "Local team has imported code ({info}). Importing will override it.": "ローカルにこのチームの導入済みコード（{info}）があります。インポートすると上書きされます。",
+            "Combat Settings": "戦闘設定",
+            "Start combat on F key": "F キーで戦闘開始",
+            "Start immediately when pressing physical F in Tower, Matrix, Wastes or domains (Open World and Echo absorb are ignored).": "逆境深塔・マトリクス・廃墟・秘境で物理 F キーを押すと、ロックオンや HP バーを待たずに戦闘開始（オープンワールドや音骸吸収は自動除外）。",
+            "Delay after F (s)": "F キー後の待機 (秒)",
+            "Wait before starting the rotation to align with enemy spawn (0 = immediate).": "F を押してからローテーション開始までの待機秒数（0 = 即時開始、推奨 0.35）。",
+            "No-target grace (s)": "未ロック維持上限 (秒)",
+            "Keep running the rotation while waiting for initial lock-on (0 = hold indefinitely).": "F 開始後に未ロック状態でも戦闘継続する猶予時間（0 = ロックオンまで維持）。",
+            "Auto stop & reset on restart": "リトライ・離脱時に自動停止＆開幕リセット",
+            "Stop immediately on pause menu or loading screen and reset character instances so the next fight restarts cleanly.": "ポーズ画面・ロード画面・戦闘終了を検知すると即座に停止してキャラ状態を初期化し、次回も開幕ローテーションから開始します。",
+            "Combat settings saved.": "戦闘設定を保存しました（即時反映）。",
+            "F-start: On ({delay:.2f}s, grace {grace:.0f}s)": "F 開始：オン（待機 {delay:.2f}s・猶予 {grace:.0f}s）",
+            "F-start: Off": "F 開始：オフ",
             "Current team only ({count})": "現在のチームのみ({count})",
             "Current team: {team}": "現在のチーム：{team}",
             "Matrix": "マトリクス",
@@ -674,6 +710,18 @@ def translate_ui(message):
             "R{refine}": "재련 {refine}",
             "Already imported this version. Click to re-import.": "이 버전을 이미 가져왔습니다. 클릭하여 다시 가져올 수 있습니다.",
             "Local team has imported code ({info}). Importing will override it.": "로컬에 이 파티의 가져온 코드({info})가 있습니다. 가져오면 덮어씁니다.",
+            "Combat Settings": "전투 설정",
+            "Start combat on F key": "F 키로 전투 시작",
+            "Start immediately when pressing physical F in Tower, Matrix, Wastes or domains (Open World and Echo absorb are ignored).": "역경의 탑·매트릭스·폐허·던전에서 물리 F 키를 누르면 타겟 고정이나 체력바를 기다리지 않고 바로 전투 시작 (오픈월드 및 에코 흡수는 자동 제외).",
+            "Delay after F (s)": "F 키 후 대기 (초)",
+            "Wait before starting the rotation to align with enemy spawn (0 = immediate).": "F 입력 후 사이클 시작 전 대기 시간 (0 = 즉시 시작, 권장 0.35).",
+            "No-target grace (s)": "미고정 유지 시간 (초)",
+            "Keep running the rotation while waiting for initial lock-on (0 = hold indefinitely).": "F 시작 후 타겟이 고정되지 않아도 전투를 유지하는 보호 시간 (0 = 고정될 때까지 유지).",
+            "Auto stop & reset on restart": "재도전 / 이탈 시 자동 중지 및 오프닝 초기화",
+            "Stop immediately on pause menu or loading screen and reset character instances so the next fight restarts cleanly.": "일시정지 메뉴·로딩 화면·전투 종료 시 즉시 중지하고 파티 상태를 초기화해 다음 전투도 오프닝부터 시작합니다.",
+            "Combat settings saved.": "전투 설정을 저장했습니다 (즉시 적용).",
+            "F-start: On ({delay:.2f}s, grace {grace:.0f}s)": "F 시작: 켜짐 (대기 {delay:.2f}s · 보호 {grace:.0f}s)",
+            "F-start: Off": "F 시작: 꺼짐",
             "Current team only ({count})": "현재 파티만({count})",
             "Current team: {team}": "현재 파티: {team}",
             "Matrix": "매트릭스",
@@ -804,6 +852,18 @@ def translate_ui(message):
             "R{refine}": "R{refine}",
             "Already imported this version. Click to re-import.": "Ya importaste esta versión. Haz clic para volver a importar.",
             "Local team has imported code ({info}). Importing will override it.": "El equipo local ya tiene código importado ({info}). Al importar se sobrescribirá.",
+            "Combat Settings": "Ajustes de combate",
+            "Start combat on F key": "Iniciar combate con la tecla F",
+            "Start immediately when pressing physical F in Tower, Matrix, Wastes or domains (Open World and Echo absorb are ignored).": "Inicia el combate al pulsar F en Torre, Matriz, Páramo o dominios sin esperar bloqueo ni barra de vida (ignora mundo abierto y absorción de ecos).",
+            "Delay after F (s)": "Espera tras F (s)",
+            "Wait before starting the rotation to align with enemy spawn (0 = immediate).": "Espera antes de iniciar la rotación para alinear la aparición de enemigos (0 = inmediato).",
+            "No-target grace (s)": "Espera sin objetivo (s)",
+            "Keep running the rotation while waiting for initial lock-on (0 = hold indefinitely).": "Mantiene la rotación activa antes de fijar objetivo (0 = esperar indefinidamente).",
+            "Auto stop & reset on restart": "Detener y reiniciar rotación al reintentar",
+            "Stop immediately on pause menu or loading screen and reset character instances so the next fight restarts cleanly.": "Detiene el combate en el menú de pausa o pantalla de carga y reinicia los personajes para empezar desde la apertura.",
+            "Combat settings saved.": "Ajustes de combate guardados.",
+            "F-start: On ({delay:.2f}s, grace {grace:.0f}s)": "Inicio con F: Activado ({delay:.2f}s, espera {grace:.0f}s)",
+            "F-start: Off": "Inicio con F: Desactivado",
             "Current team only ({count})": "Solo equipo actual ({count})",
             "Current team: {team}": "Equipo actual: {team}",
             "Matrix": "Matriz",
@@ -1600,6 +1660,110 @@ class TeamInfoDialog(TranslatedDialog):
         self.set_cancel_visible(False)
 
 
+class CombatSettingsDialog(TranslatedDialog):
+    """Compact settings dialog for physical F-key combat start & restart auto-reset."""
+
+    def __init__(self, settings, parent=None):
+        super().__init__(parent, width=500)
+        self.set_dialog_title(self.tr("Combat Settings"))
+
+        self.f_start_checkbox = QCheckBox(self.tr("Start combat on F key"), self.panel)
+        self.f_start_checkbox.setChecked(bool(settings.get("f_start_enabled", True)))
+        self.body.addWidget(self.f_start_checkbox)
+
+        f_hint = QLabel(
+            self.tr(
+                "Start immediately when pressing physical F in Tower, Matrix, Wastes or domains "
+                "(Open World and Echo absorb are ignored)."
+            ),
+            self.panel,
+        )
+        f_hint.setWordWrap(True)
+        f_hint.setStyleSheet("color: gray; font-size: 12px;")
+        self.body.addWidget(f_hint)
+
+        delay_row = QHBoxLayout()
+        delay_row.setContentsMargins(0, 6, 0, 0)
+        delay_label = QLabel(self.tr("Delay after F (s)"), self.panel)
+        self.delay_box = NumberBox(
+            value=float(settings.get("f_start_delay", 0.35)),
+            minimum=0.0,
+            maximum=10.0,
+            step=0.05,
+            decimals=2,
+            parent=self.panel,
+        )
+        self.delay_box.setFixedWidth(160)
+        delay_row.addWidget(delay_label, 1)
+        delay_row.addWidget(self.delay_box)
+        self.body.addLayout(delay_row)
+
+        delay_hint = QLabel(
+            self.tr("Wait before starting the rotation to align with enemy spawn (0 = immediate)."),
+            self.panel,
+        )
+        delay_hint.setWordWrap(True)
+        delay_hint.setStyleSheet("color: gray; font-size: 12px;")
+        self.body.addWidget(delay_hint)
+
+        grace_row = QHBoxLayout()
+        grace_row.setContentsMargins(0, 6, 0, 0)
+        grace_label = QLabel(self.tr("No-target grace (s)"), self.panel)
+        self.grace_box = NumberBox(
+            value=float(settings.get("f_grace_limit", 10.0)),
+            minimum=0.0,
+            maximum=600.0,
+            step=1.0,
+            decimals=1,
+            parent=self.panel,
+        )
+        self.grace_box.setFixedWidth(160)
+        grace_row.addWidget(grace_label, 1)
+        grace_row.addWidget(self.grace_box)
+        self.body.addLayout(grace_row)
+
+        grace_hint = QLabel(
+            self.tr("Keep running the rotation while waiting for initial lock-on (0 = hold indefinitely)."),
+            self.panel,
+        )
+        grace_hint.setWordWrap(True)
+        grace_hint.setStyleSheet("color: gray; font-size: 12px;")
+        self.body.addWidget(grace_hint)
+
+        self.auto_reset_checkbox = QCheckBox(self.tr("Auto stop & reset on restart"), self.panel)
+        self.auto_reset_checkbox.setChecked(bool(settings.get("auto_reset_on_restart", True)))
+        self.body.addWidget(self.auto_reset_checkbox)
+
+        reset_hint = QLabel(
+            self.tr(
+                "Stop immediately on pause menu or loading screen and reset character instances "
+                "so the next fight restarts cleanly."
+            ),
+            self.panel,
+        )
+        reset_hint.setWordWrap(True)
+        reset_hint.setStyleSheet("color: gray; font-size: 12px;")
+        self.body.addWidget(reset_hint)
+
+        self.ok_button.setText(self.tr("Save"))
+        self.cancel_button.setText(self.tr("Cancel"))
+
+        self.f_start_checkbox.toggled.connect(self._sync_enabled)
+        self._sync_enabled(self.f_start_checkbox.isChecked())
+
+    def _sync_enabled(self, enabled):
+        self.delay_box.setEnabled(bool(enabled))
+        self.grace_box.setEnabled(bool(enabled))
+
+    def values(self):
+        return {
+            "f_start_enabled": self.f_start_checkbox.isChecked(),
+            "f_start_delay": float(self.delay_box.value()),
+            "f_grace_limit": float(self.grace_box.value()),
+            "auto_reset_on_restart": self.auto_reset_checkbox.isChecked(),
+        }
+
+
 class WorkshopDialog(TranslatedDialog):
     import_requested = Signal(object)
     _codes_loaded = Signal(object)
@@ -2293,10 +2457,16 @@ class CharacterCodeTab(CustomTab):
         self.team_info_button.hide()
         self.ask_ai_button = Button(self.tr("Ask AI"), icon="chat", size="small", parent=right)
         self.ask_ai_button.clicked.connect(self._copy_ask_ai_template)
+        self.combat_settings_button = Button(
+            self.tr("Combat Settings"), icon="gear", size="small", parent=right
+        )
+        self.combat_settings_button.clicked.connect(self._open_combat_settings)
         top.addWidget(char_selector)
         top.addWidget(self.team_info_button)
         top.addWidget(self.ask_ai_button)
+        top.addWidget(self.combat_settings_button)
         right_layout.addLayout(top)
+        self._update_combat_settings_tooltip()
 
         self.editor = CodeEditor(right)
         self.editor.setMinimumHeight(520)
@@ -2330,6 +2500,7 @@ class CharacterCodeTab(CustomTab):
         self._set_editor_enabled(False)
         normalize_custom_teams()
         self._refresh_team_list()
+        self._ensure_fstart_compat_task()
         theme.changed.connect(self._refresh_theme)
 
     def _refresh_theme(self):
@@ -2445,6 +2616,50 @@ class CharacterCodeTab(CustomTab):
         if self.current_team is None or item is None:
             return
         TeamInfoDialog(read_team_manifest(self.current_team), item.text(), self.window()).exec()
+
+    def _fstart_module(self):
+        if TEAM_CODE_COMPAT is None:
+            return None
+        try:
+            return TEAM_CODE_COMPAT.load_sibling("FStartCompat")
+        except Exception as err:
+            self.logger.error(f"load FStartCompat failed: {err}")
+            return None
+
+    def _ensure_fstart_compat_task(self):
+        mod = self._fstart_module()
+        if mod is not None and self.executor is not None:
+            mod.ensure_compat_task(self.executor)
+
+    def _update_combat_settings_tooltip(self):
+        mod = self._fstart_module()
+        if mod is None:
+            self.combat_settings_button.hide()
+            return
+        cfg = mod.load_settings()
+        if cfg.get("f_start_enabled"):
+            tip = self.tr("F-start: On ({delay:.2f}s, grace {grace:.0f}s)").format(
+                delay=float(cfg.get("f_start_delay", 0.35)),
+                grace=float(cfg.get("f_grace_limit", 10.0)),
+            )
+        else:
+            tip = self.tr("F-start: Off")
+        self.combat_settings_button.setToolTip(tip)
+
+    def _open_combat_settings(self):
+        mod = self._fstart_module()
+        if mod is None:
+            return
+        dialog = CombatSettingsDialog(mod.load_settings(), self.window())
+        if dialog.exec():
+            try:
+                mod.save_settings(dialog.values())
+                self._ensure_fstart_compat_task()
+                self._update_combat_settings_tooltip()
+                show_info_bar(self.window(), self.tr("Combat settings saved."), title=self.tr("Success"))
+            except Exception as err:
+                show_info_bar(self.window(), str(err), title=self.tr("Error"), error=True)
+        dialog.deleteLater()
 
     def _member_selected(self, index):
         if index < 0 or self.current_team is None or self.suppress_selection_guard:
@@ -3111,6 +3326,7 @@ class CharacterCodeTab(CustomTab):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._ensure_fstart_compat_task()
         if not self.show_char_feature_image:
             self.show_char_feature_image = True
         self._update_char_image()

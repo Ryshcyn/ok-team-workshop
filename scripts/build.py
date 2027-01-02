@@ -9,13 +9,15 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
-    "WorkshopTab.py", "TeamCodeCompat.py", "WorkshopExtras.py", "vendor/CustomCharLoader.py",
-    "manifest.json", "README.md", "NOTICE.md", "LOCAL_PATCH.md", "LICENSE.txt", "CHANGELOG.md",
+    "WorkshopTab.py", "TeamCodeCompat.py", "FStartCompat.py", "WorkshopExtras.py",
+    "vendor/CustomCharLoader.py", "manifest.json", "README.md", "NOTICE.md",
+    "LOCAL_PATCH.md", "LICENSE.txt", "CHANGELOG.md",
 )
 IMAGES = (
     "docs/images/workshop-list.webp",
     "docs/images/workshop-detail.webp",
     "docs/images/team-code.webp",
+    "docs/images/combat-settings.webp",
 )
 COMPAT_MARKERS = ("# >>> ok-workshop compatibility", "# >>> ok-workshop extras")
 

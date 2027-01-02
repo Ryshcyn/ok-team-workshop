@@ -212,11 +212,15 @@ def ensure_load_hook():
 
 
 def install():
-    """Install all three compatibility pieces; safe to call more than once."""
+    """Install all three compatibility pieces plus F-start hooks; safe to call more than once."""
     status = {
         'loader': ensure_loader(),
         'helper': ensure_apply_helper(),
         'hook': ensure_load_hook(),
     }
+    try:
+        status['f_start'] = load_sibling('FStartCompat').install()
+    except Exception as error:
+        logger.error('ok-workshop: F-start compat install failed', error)
     logger.info(f'ok-workshop compatibility: {status}')
     return status

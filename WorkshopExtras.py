@@ -36,7 +36,8 @@ COMPAT_END = '# <<< ok-workshop compatibility'
 EXTRAS_BEGIN = '# >>> ok-workshop extras'
 EXTRAS_END = '# <<< ok-workshop extras'
 LOCAL_FILES = (
-    'TeamCodeCompat.py', 'WorkshopExtras.py', 'vendor/CustomCharLoader.py', 'LOCAL_PATCH.md',
+    'TeamCodeCompat.py', 'FStartCompat.py', 'WorkshopExtras.py',
+    'vendor/CustomCharLoader.py', 'LOCAL_PATCH.md',
 )
 ATOM_FEED = 'https://github.com/{repository}/releases.atom'
 EXPANDED_ASSETS = 'https://github.com/{repository}/releases/expanded_assets/{tag}'
