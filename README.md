@@ -78,7 +78,8 @@ _✨ OK-WW 队伍工坊插件 · 社区配队浏览 / 一键导入 / 角色代�
 2. 检查 OK-WW 是否正在运行，若在运行先提醒我退出（含系统托盘）；
 3. 从 https://github.com/Ryshcyn/ok-team-workshop/releases/latest 下载最新的 ok-team-workshop-*.zip；
 4. 解压并覆盖安装到 <OK-WW目录>\data\apps\ok-ww\working\ok_import\ok_team_workshop\（目录名必须是下划线 ok_team_workshop，确保 manifest.json 与 WorkshopTab.py 位于同一层；若压缩包内已包含 ok_team_workshop/ 顶层目录，请直接解压到 ok_import\ 避免双层嵌套）；
-5. 校验 manifest.json 与 vendor/CustomCharLoader.py 完整后，提醒我重新启动 OK-WW 生效。
+5. 校验 manifest.json 与 vendor/CustomCharLoader.py 完整后，提醒我重新启动 OK-WW 生效；
+6. 若 ok_import 目录中尚未安装 ok_plugin_workshop，安装完成后顺带提醒我：如需后续在 OK-WW 内统一管理、收纳侧边栏并一键更新所有插件，可安装插件工坊（https://github.com/Ryshcyn/ok-plugin-workshop）。
 ```
 
 ### 手动安装（OK-WW v3.8.4+）
