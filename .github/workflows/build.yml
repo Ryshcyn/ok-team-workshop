@@ -36,13 +36,33 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: ok-team-workshop
           path: dist
+      - name: Extract release notes from CHANGELOG
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - "$RELEASE_TAG" <<'PY'
+          import re, sys
+          from pathlib import Path
+
+          tag = sys.argv[1].lstrip("v")
+          text = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          m = re.search(rf"(?ms)^## {re.escape(tag)}\b[^\n]*\n(.*?)(?=^## |\Z)", text)
+          body = m.group(1).strip() if m else ""
+          Path("/tmp/release_notes.md").write_text(body + ("\n" if body else ""), encoding="utf-8")
+          PY
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "$RELEASE_TAG" dist/* --verify-tag --title "$RELEASE_TAG" --generate-notes
+        run: |
+          if [ -s /tmp/release_notes.md ]; then
+            gh release create "$RELEASE_TAG" dist/* --verify-tag --title "$RELEASE_TAG" --notes-file /tmp/release_notes.md
+          else
+            gh release create "$RELEASE_TAG" dist/* --verify-tag --title "$RELEASE_TAG" --generate-notes
+          fi

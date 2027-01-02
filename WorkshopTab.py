@@ -14,13 +14,13 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
-from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QSize, QUrl, Signal
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QSize, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QColor, QDesktopServices, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPalette,
     QPixmap, QTextCursor, QTextFormat, QTextLayout,
 )
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFileDialog, QAbstractItemView, QGridLayout, QHBoxLayout,
+    QApplication, QCheckBox, QFileDialog, QFrame, QAbstractItemView, QGridLayout, QHBoxLayout,
     QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSizePolicy,
     QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTableWidgetItem,
     QTextEdit, QVBoxLayout, QWidget,
@@ -261,8 +261,21 @@ def translate_ui(message):
             "Scene": "场景",
             "All Scenes": "全部场景",
             "All Sources": "全部来源",
+            "Source": "来源",
             "Refresh": "刷新",
             "Loading...": "加载中…",
+            "Downloading...": "下载中…",
+            "Imported": "已导入",
+            "Team Loadout": "队伍配置",
+            "Any Slot": "位置不限",
+            "Slot {slot}": "{slot}号位",
+            "Signature": "专武",
+            "Any Weapon": "武器不限",
+            "ER {er}%": "共效 {er}%",
+            "S{chain}": "{chain}链",
+            "R{refine}": "精{refine}",
+            "Already imported this version. Click to re-import.": "本地已导入该版本，点击可重新导入。",
+            "Local team has imported code ({info}). Importing will override it.": "本地已有该队伍的导入代码（{info}），导入将覆盖。",
             "Current team only ({count})": "只看当前队伍({count})",
             "Current team: {team}": "当前队伍：{team}",
             "Matrix": "矩阵",
@@ -382,8 +395,21 @@ def translate_ui(message):
             "Scene": "場景",
             "All Scenes": "全部場景",
             "All Sources": "全部來源",
+            "Source": "來源",
             "Refresh": "重新整理",
             "Loading...": "載入中…",
+            "Downloading...": "下載中…",
+            "Imported": "已匯入",
+            "Team Loadout": "隊伍配置",
+            "Any Slot": "位置不限",
+            "Slot {slot}": "{slot}號位",
+            "Signature": "專武",
+            "Any Weapon": "武器不限",
+            "ER {er}%": "共效 {er}%",
+            "S{chain}": "{chain}鏈",
+            "R{refine}": "精{refine}",
+            "Already imported this version. Click to re-import.": "本機已匯入此版本，點擊可重新匯入。",
+            "Local team has imported code ({info}). Importing will override it.": "本機已有該隊伍的匯入程式碼（{info}），匯入將覆寫。",
             "Current team only ({count})": "只看目前隊伍({count})",
             "Current team: {team}": "目前隊伍：{team}",
             "Matrix": "矩陣",
@@ -503,8 +529,21 @@ def translate_ui(message):
             "Scene": "シーン",
             "All Scenes": "すべてのシーン",
             "All Sources": "すべてのソース",
+            "Source": "ソース",
             "Refresh": "更新",
             "Loading...": "読み込み中…",
+            "Downloading...": "取得中…",
+            "Imported": "導入済",
+            "Team Loadout": "チーム構成",
+            "Any Slot": "編成順不問",
+            "Slot {slot}": "{slot}番目",
+            "Signature": "モチーフ",
+            "Any Weapon": "武器不問",
+            "ER {er}%": "共鳴効率 {er}%",
+            "S{chain}": "{chain}凸",
+            "R{refine}": "ランク{refine}",
+            "Already imported this version. Click to re-import.": "このバージョンは導入済みです。クリックして再インポートできます。",
+            "Local team has imported code ({info}). Importing will override it.": "ローカルにこのチームの導入済みコード（{info}）があります。インポートすると上書きされます。",
             "Current team only ({count})": "現在のチームのみ({count})",
             "Current team: {team}": "現在のチーム：{team}",
             "Matrix": "マトリクス",
@@ -620,8 +659,21 @@ def translate_ui(message):
             "Scene": "콘텐츠",
             "All Scenes": "모든 콘텐츠",
             "All Sources": "모든 소스",
+            "Source": "소스",
             "Refresh": "새로고침",
             "Loading...": "불러오는 중…",
+            "Downloading...": "받는 중…",
+            "Imported": "가져옴",
+            "Team Loadout": "파티 구성",
+            "Any Slot": "위치 무관",
+            "Slot {slot}": "{slot}번",
+            "Signature": "전용 무기",
+            "Any Weapon": "무기 무관",
+            "ER {er}%": "공명 효율 {er}%",
+            "S{chain}": "{chain}돌",
+            "R{refine}": "재련 {refine}",
+            "Already imported this version. Click to re-import.": "이 버전을 이미 가져왔습니다. 클릭하여 다시 가져올 수 있습니다.",
+            "Local team has imported code ({info}). Importing will override it.": "로컬에 이 파티의 가져온 코드({info})가 있습니다. 가져오면 덮어씁니다.",
             "Current team only ({count})": "현재 파티만({count})",
             "Current team: {team}": "현재 파티: {team}",
             "Matrix": "매트릭스",
@@ -737,8 +789,21 @@ def translate_ui(message):
             "Scene": "Escenario",
             "All Scenes": "Todos los escenarios",
             "All Sources": "Todas las fuentes",
+            "Source": "Fuente",
             "Refresh": "Actualizar",
             "Loading...": "Cargando...",
+            "Downloading...": "Descargando...",
+            "Imported": "Importado",
+            "Team Loadout": "Configuración del equipo",
+            "Any Slot": "Cualquier posición",
+            "Slot {slot}": "Pos. {slot}",
+            "Signature": "Arma firma",
+            "Any Weapon": "Cualquier arma",
+            "ER {er}%": "ER {er}%",
+            "S{chain}": "S{chain}",
+            "R{refine}": "R{refine}",
+            "Already imported this version. Click to re-import.": "Ya importaste esta versión. Haz clic para volver a importar.",
+            "Local team has imported code ({info}). Importing will override it.": "El equipo local ya tiene código importado ({info}). Al importar se sobrescribirá.",
             "Current team only ({count})": "Solo equipo actual ({count})",
             "Current team: {team}": "Equipo actual: {team}",
             "Matrix": "Matriz",
@@ -924,20 +989,40 @@ def _workshop_proxy_prefix():
     return ""
 
 
+def _raw_github_to_jsdelivr(url):
+    """Map raw.githubusercontent.com URLs to cdn.jsdelivr.net fallback mirrors."""
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.netloc.lower() != "raw.githubusercontent.com":
+        return ""
+    match = re.match(r"^/([^/]+)/([^/]+)/(?:refs/heads/)?([^/]+)/(.+)$", parsed.path)
+    if not match:
+        return ""
+    owner, repo, branch, path = match.groups()
+    return f"https://cdn.jsdelivr.net/gh/{owner}/{repo}@{branch}/{path}"
+
+
 def _workshop_request_urls(url):
     prefix = _workshop_proxy_prefix()
     parsed = urlparse(url)
+    candidates = []
     if prefix and parsed.scheme == "https" and parsed.netloc.lower() in {"github.com", "raw.githubusercontent.com"}:
-        proxied = prefix + url
-        return (proxied, url)
-    return (url,)
+        candidates.append(prefix + url)
+    candidates.append(url)
+    jsdelivr = _raw_github_to_jsdelivr(url)
+    if jsdelivr:
+        candidates.append(jsdelivr)
+    return tuple(dict.fromkeys(candidates))
 
 
 def fetch_workshop_json(urls, limit, timeout=8):
     """Return ``(payload, matched_url)`` from the first responsive URL."""
     failures = []
+    tried = set()
     for base_url in urls:
         for req_url in _workshop_request_urls(base_url):
+            if req_url in tried:
+                continue
+            tried.add(req_url)
             logger.info(f"char code workshop request: {req_url}")
             try:
                 with urlopen(Request(req_url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=timeout) as response:
@@ -1019,16 +1104,23 @@ def fetch_all_workshop_teams(force_refresh=False):
     seen = set()
     for source_name, _urls in WORKSHOP_SOURCES:
         for item in ordered_results.get(source_name, ()):
-            dedup_key = (
-                str(item.get("filename") or "").casefold(),
-                str(item.get("version") or "").casefold(),
-                str(item.get("author") or "").casefold(),
-                int(item.get("timestamp") or 0),
-            )
-            if dedup_key[0] and dedup_key in seen:
+            filename = str(item.get("filename") or "").casefold()
+            version = str(item.get("version") or "").casefold()
+            author = str(item.get("author") or "").casefold()
+            # Forks/mirrors assign different Git commit timestamps to identical zips,
+            # so deduplicate by (filename, version, author) and prefer earlier sources (coco-ww).
+            if filename:
+                dedup_key = (filename, version, author)
+            else:
+                dedup_key = (
+                    str(item.get("team") or "").casefold(),
+                    str(item.get("name") or "").casefold(),
+                    version,
+                    author,
+                )
+            if dedup_key in seen:
                 continue
-            if dedup_key[0]:
-                seen.add(dedup_key)
+            seen.add(dedup_key)
             all_codes.append(item)
 
     if not all_codes and errors:
@@ -1519,7 +1611,12 @@ class WorkshopDialog(TranslatedDialog):
         self.all_codes = list(codes or [])
         self.filtered_codes = list(self.all_codes)
         self._loading = False
+        self._importing = False
+        self._importing_code = None
+        self._row_buttons = []
         self._avatar_catalog = avatar_catalog or get_char_avatar_catalog()
+        self._local_teams = {}
+        self._refresh_local_teams_cache()
         self._current_team = tuple(current_team) if current_team else None
         self._current_team_key = (
             frozenset(self._avatar_catalog.canonical_name(m).casefold() for m in self._current_team)
@@ -1606,11 +1703,11 @@ class WorkshopDialog(TranslatedDialog):
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Interactive)
         self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.Fixed)
         self.table.setColumnWidth(0, 275)
-        self.table.setColumnWidth(1, 96)
-        self.table.setColumnWidth(3, 148)
-        self.table.setColumnWidth(4, 72)
-        self.table.setColumnWidth(5, 104)
-        self.table.setColumnWidth(6, 78)
+        self.table.setColumnWidth(1, 118)
+        self.table.setColumnWidth(3, 152)
+        self.table.setColumnWidth(4, 70)
+        self.table.setColumnWidth(5, 102)
+        self.table.setColumnWidth(6, 82)
         self.table.setItemDelegateForColumn(0, TeamCellDelegate(self.table))
         self.table.setStyleSheet("QTableView::item { padding-left: 5px; padding-right: 5px; }")
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
@@ -1824,10 +1921,63 @@ class WorkshopDialog(TranslatedDialog):
         self.filtered_codes = matched
         self._update_table()
 
+    def _refresh_local_teams_cache(self):
+        local = {}
+        for team in list_custom_teams():
+            try:
+                state = team_code_state(team)
+                if state == TEAM_CODE_STATE_NONE:
+                    continue
+                manifest = read_team_manifest(team)
+                key = frozenset(self._avatar_catalog.canonical_name(m).casefold() for m in team)
+                local[key] = (state, manifest)
+            except Exception:
+                continue
+        self._local_teams = local
+
+    def refresh_local_teams(self):
+        self._refresh_local_teams_cache()
+        self._update_table()
+
+    def set_importing(self, active, target_code=None):
+        self._importing = bool(active)
+        self._importing_code = target_code if active else None
+        for button, code, default_text in self._row_buttons:
+            try:
+                if active:
+                    button.setEnabled(False)
+                    if code is target_code:
+                        button.setText(self.tr("Downloading..."))
+                else:
+                    button.setEnabled(True)
+                    button.setText(default_text)
+            except RuntimeError:
+                pass
+
+    def _local_import_status(self, code):
+        """Return ``(exact_match, info_str_or_None)`` against locally imported teams."""
+        team_key = workshop_code_team_key(code, self._avatar_catalog)
+        entry = self._local_teams.get(team_key)
+        if not entry:
+            return False, None
+        _state, manifest = entry
+        local_author = str(manifest.get("author") or "").strip()
+        local_version = str(manifest.get("version") or "").strip()
+        code_author = str(code.get("author") or "").strip()
+        code_version = str(code.get("version") or "").strip()
+        exact = bool(
+            local_version and code_version
+            and local_version.casefold() == code_version.casefold()
+            and (not local_author or not code_author or local_author.casefold() == code_author.casefold())
+        )
+        parts = [p for p in (f"v{local_version}" if local_version else "", local_author) if p]
+        return exact, " ".join(parts) if parts else None
+
     def _update_table(self):
         codes = self.filtered_codes
         count_text = self.tr("{count} configurations").format(count=len(codes))
         self.count_label.setText(count_text)
+        self._row_buttons = []
 
         if not codes:
             self.table.setRowCount(0)
@@ -1838,6 +1988,10 @@ class WorkshopDialog(TranslatedDialog):
         self.empty_label.hide()
         self.table.show()
         self.table.setRowCount(len(codes))
+        show_source_tag = (
+            self.source_filter_combo.isVisible()
+            and not (self.source_filter_combo.currentData() or "")
+        )
         for row, code in enumerate(codes):
             display_team = self._team_display_text(code)
             avatars = self._team_avatars(code)
@@ -1847,9 +2001,9 @@ class WorkshopDialog(TranslatedDialog):
             lines = [line.strip() for line in raw_desc.splitlines() if line.strip()]
             desc = lines[0] if lines else ""
             src_tag = str(code.get("_source") or "")
-            author_text = str(code.get("author", "") or "")
-            if src_tag:
-                author_text = f"{author_text} [{src_tag}]" if author_text else f"[{src_tag}]"
+            raw_author = str(code.get("author", "") or "")
+            author_full = f"{raw_author} [{src_tag}]" if (raw_author and src_tag) else (raw_author or (f"[{src_tag}]" if src_tag else ""))
+            author_text = author_full if show_source_tag else raw_author
             values = (
                 display_team,
                 scene_text,
@@ -1864,31 +2018,143 @@ class WorkshopDialog(TranslatedDialog):
                 if column == 0:
                     item.setData(TEAM_AVATARS_ROLE, avatars)
                     item.setToolTip(display_team)
+                elif column == 1:
+                    item.setToolTip(scene_text)
                 elif column == 2:
                     # Hovering shows the original full multi-line description without loss
                     item.setToolTip(raw_desc)
+                elif column == 3:
+                    item.setToolTip(author_full)
                 self.table.setItem(row, column, item)
 
             # Cell widget with container and layout to ensure button is neatly centered
+            exact_imported, local_info = self._local_import_status(code)
+            btn_text = self.tr("Imported") if exact_imported else self.tr("Import")
+            btn_variant = "default" if exact_imported else "primary"
             container = QWidget(self.table)
             container_layout = QHBoxLayout(container)
             container_layout.setContentsMargins(0, 2, 0, 2)
             container_layout.setAlignment(Qt.AlignCenter)
-            button = Button(self.tr("Import"), variant="primary", parent=container)
-            button.setFixedSize(60, 28)
+            button = Button(btn_text, variant=btn_variant, parent=container)
+            button.setFixedSize(66, 28)
+            if exact_imported:
+                button.setToolTip(self.tr("Already imported this version. Click to re-import."))
+            elif local_info:
+                button.setToolTip(
+                    self.tr("Local team has imported code ({info}). Importing will override it.").format(info=local_info)
+                )
+            if self._importing:
+                button.setEnabled(False)
+                if code is self._importing_code:
+                    button.setText(self.tr("Downloading..."))
             button.clicked.connect(lambda _checked=False, item=code: self.import_requested.emit(item))
             container_layout.addWidget(button)
             self.table.setCellWidget(row, 6, container)
+            self._row_buttons.append((button, code, btn_text))
+
+    def _build_details_loadout_widget(self, code, parent):
+        details = code.get("details")
+        if not isinstance(details, dict):
+            return None
+        members = details.get("members")
+        if not isinstance(members, list) or not members:
+            return None
+
+        frame = QFrame(parent)
+        frame.setFrameShape(QFrame.StyledPanel)
+        frame_layout = QVBoxLayout(frame)
+        frame_layout.setContentsMargins(10, 8, 10, 8)
+        frame_layout.setSpacing(6)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        title_lbl = QLabel(self.tr("Team Loadout"), frame)
+        title_font = title_lbl.font()
+        title_font.setBold(True)
+        title_lbl.setFont(title_font)
+        header.addWidget(title_lbl)
+        if details.get("any_slot"):
+            any_lbl = QLabel(f"· {self.tr('Any Slot')}", frame)
+            header.addWidget(any_lbl)
+        header.addStretch(1)
+        frame_layout.addLayout(header)
+
+        for idx, entry in enumerate(members, start=1):
+            if not isinstance(entry, dict):
+                continue
+            char_token = str(entry.get("char") or "").strip()
+            if not char_token:
+                continue
+            canonical = self._avatar_catalog.canonical_name(char_token)
+            form = str(entry.get("form") or "").strip().lower() or None
+            if not form and canonical == "Rover":
+                form = _infer_rover_form(code)
+
+            row_layout = QHBoxLayout()
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(8)
+
+            slot_lbl = QLabel(self.tr("Slot {slot}").format(slot=idx), frame)
+            slot_lbl.setFixedWidth(44)
+            row_layout.addWidget(slot_lbl)
+
+            avatar_lbl = QLabel(frame)
+            avatar_lbl.setFixedSize(26, 26)
+            av = self._avatar_catalog.get_avatar(char_token, size=26, form=form)
+            if av is not None and not av.isNull():
+                avatar_lbl.setPixmap(av)
+            row_layout.addWidget(avatar_lbl)
+
+            name_text = self.tr(get_english_char_name(canonical))
+            parts = [name_text]
+            chain = entry.get("chain")
+            if isinstance(chain, int):
+                parts.append(self.tr("S{chain}").format(chain=chain))
+
+            weapon = str(entry.get("weapon") or "").strip().lower()
+            weapon_name = str(entry.get("weapon_name") or "").strip()
+            refine = entry.get("refine")
+            if weapon == "signature":
+                w_text = self.tr("Signature")
+            elif weapon == "other" and weapon_name:
+                w_text = weapon_name
+            elif weapon == "any":
+                w_text = self.tr("Any Weapon")
+            else:
+                w_text = weapon_name
+            if w_text:
+                if isinstance(refine, int):
+                    w_text = f"{w_text} {self.tr('R{refine}').format(refine=refine)}"
+                parts.append(w_text)
+
+            er = entry.get("er")
+            if isinstance(er, (int, float)) and er > 0:
+                parts.append(self.tr("ER {er}%").format(er=int(er)))
+
+            info_lbl = QLabel(" · ".join(parts), frame)
+            info_lbl.setWordWrap(True)
+            row_layout.addWidget(info_lbl, 1)
+            frame_layout.addLayout(row_layout)
+
+        return frame
 
     def _on_row_double_clicked(self, row, _col):
         if 0 <= row < len(self.filtered_codes):
             code = self.filtered_codes[row]
-            dialog = TranslatedDialog(self.window(), width=560)
+            dialog = TranslatedDialog(self.window(), width=580)
             dialog.set_dialog_title(self.tr("Configuration Details"))
             dialog.add_field(self.tr("Team"), self._team_display_text(code))
             dialog.add_field(self.tr("Scene"), workshop_code_scene_text(code))
+            loadout = self._build_details_loadout_widget(code, dialog.panel)
+            if loadout is not None:
+                dialog.body.addWidget(loadout)
             dialog.add_field(self.tr("Name"), code.get("name", ""))
-            dialog.add_field(self.tr("Author"), code.get("author", ""))
+            author = str(code.get("author", "") or "")
+            source = str(code.get("_source", "") or "")
+            dialog.add_field(
+                self.tr("Author"),
+                f"{author} [{source}]" if (author and source) else (author or source),
+            )
             dialog.add_field(self.tr("Version"), code.get("version", ""))
             dialog.add_field(self.tr("Modified"), format_workshop_local_time(code))
 
@@ -1896,7 +2162,7 @@ class WorkshopDialog(TranslatedDialog):
             desc_edit = QTextEdit(dialog.panel)
             desc_edit.setPlainText(code.get("description", ""))
             desc_edit.setReadOnly(True)
-            desc_edit.setFixedHeight(180)
+            desc_edit.setFixedHeight(170)
             dialog.body.addWidget(desc_label)
             dialog.body.addWidget(desc_edit)
 
@@ -1908,6 +2174,8 @@ class WorkshopDialog(TranslatedDialog):
 
 class CharacterCodeTab(CustomTab):
     current_team_loaded = Signal(object)
+    _workshop_download_finished = Signal(object, object, object)
+    _workshop_download_failed = Signal(str, object)
 
     def tr(self, message):
         # CustomTab.tr() only asks the host catalogue, which knows nothing about
@@ -1917,6 +2185,8 @@ class CharacterCodeTab(CustomTab):
     def __init__(self):
         super().__init__()
         self.current_team_loaded.connect(self._on_current_team_loaded)
+        self._workshop_download_finished.connect(self._on_workshop_download_finished)
+        self._workshop_download_failed.connect(self._on_workshop_download_failed)
         self.characters = self._unique_characters()
         self.char_by_name = {char_cls.__name__: char_cls for char_cls in self.characters}
         self.current_team = None
@@ -1928,10 +2198,12 @@ class CharacterCodeTab(CustomTab):
         self.suppress_selection_guard = False
         self.current_code_state = TEAM_CODE_STATE_NONE
         self.char_label_by_cls = self._char_labels()
-        self.char_feature_index = self._load_char_feature_index()
-        self.char_feature_images = {}
-        self.char_source_pixmaps = {}
         self.show_char_feature_image = False
+        self._workshop_importing = False
+        self._diff_highlight_timer = QTimer(self)
+        self._diff_highlight_timer.setSingleShot(True)
+        self._diff_highlight_timer.setInterval(150)
+        self._diff_highlight_timer.timeout.connect(self._highlight_changed_lines)
 
         splitter = QSplitter(Qt.Horizontal, self.view)
         splitter.setChildrenCollapsible(False)
@@ -2080,7 +2352,7 @@ class CharacterCodeTab(CustomTab):
     def _char_labels(self):
         result = {}
         for label, info in char_dict.items():
-            result.setdefault(info["cls"], self._label_name(label))
+            result.setdefault(info["cls"], _label_name(label))
         return result
 
     def _refresh_team_list(self, selected_team=None):
@@ -2212,12 +2484,13 @@ class CharacterCodeTab(CustomTab):
         self.clean_code = code
         self.loading_editor = False
         self.status_label.setText("")
+        self._diff_highlight_timer.stop()
         self._highlight_changed_lines()
 
     def _editor_text_changed(self):
         if self.loading_editor:
             return
-        self._highlight_changed_lines()
+        self._diff_highlight_timer.start()
         self.status_label.setText(self.tr("Unsaved changes") if self._has_unsaved_changes() else "")
         self._update_reset_enabled()
 
@@ -2646,6 +2919,8 @@ class CharacterCodeTab(CustomTab):
         dialog.deleteLater()
 
     def _import_workshop_code(self, code, parent):
+        if self._workshop_importing:
+            return
         base_url = str(code.get("_base_url") or WORKSHOP_TEAMS_ALL_URL)
         raw_url = str(code.get("rawUrl") or code.get("downloadUrl") or "").strip()
         if not raw_url and code.get("filename"):
@@ -2660,27 +2935,72 @@ class CharacterCodeTab(CustomTab):
         if parsed.scheme != "https" or parsed.hostname not in WORKSHOP_ARCHIVE_HOSTS:
             show_info_bar(parent, self.tr("Workshop download URL is invalid."), title=self.tr("Error"), error=True)
             return
-        try:
-            content = None
-            last_error = None
-            for req_url in _workshop_request_urls(raw_url):
+
+        self._workshop_importing = True
+        if hasattr(parent, "set_importing"):
+            parent.set_importing(True, target_code=code)
+
+        def _worker():
+            try:
+                content = None
+                last_error = None
+                for req_url in _workshop_request_urls(raw_url):
+                    try:
+                        with urlopen(Request(req_url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=30) as response:
+                            content = response.read(20_000_001)
+                        break
+                    except Exception as err:
+                        last_error = err
+                        continue
+                if content is None:
+                    raise last_error or ValueError("Download failed")
+                if len(content) > 20_000_000:
+                    raise ValueError(self.tr("Workshop archive is too large."))
                 try:
-                    with urlopen(Request(req_url, headers={"User-Agent": WORKSHOP_USER_AGENT}), timeout=30) as response:
-                        content = response.read(20_000_001)
-                    break
-                except Exception as err:
-                    last_error = err
-                    continue
-            if content is None:
-                raise last_error or ValueError("Download failed")
-            if len(content) > 20_000_000:
-                raise ValueError(self.tr("Workshop archive is too large."))
+                    self._workshop_download_finished.emit(code, content, parent)
+                except RuntimeError:
+                    pass
+            except Exception as err:
+                try:
+                    self._workshop_download_failed.emit(str(err), parent)
+                except RuntimeError:
+                    pass
+
+        threading.Thread(target=_worker, name="team_workshop_download", daemon=True).start()
+
+    def _on_workshop_download_finished(self, code, content, parent):
+        self._workshop_importing = False
+        try:
+            if hasattr(parent, "set_importing"):
+                parent.set_importing(False)
+        except RuntimeError:
+            parent = None
+        try:
             with tempfile.TemporaryDirectory() as temp_dir:
                 archive_path = Path(temp_dir) / Path(str(code.get("filename") or "team.zip")).name
                 archive_path.write_bytes(content)
-                self._preview_and_import_archive(archive_path, expected_team=None)
+                imported = self._preview_and_import_archive(archive_path, expected_team=None)
+            if imported and parent is not None:
+                try:
+                    if hasattr(parent, "refresh_local_teams"):
+                        parent.refresh_local_teams()
+                except RuntimeError:
+                    pass
         except Exception as e:
-            show_info_bar(parent, str(e), title=self.tr("Workshop Error"), error=True)
+            target = parent if parent is not None else self.window()
+            try:
+                show_info_bar(target, str(e), title=self.tr("Workshop Error"), error=True)
+            except RuntimeError:
+                show_info_bar(self.window(), str(e), title=self.tr("Workshop Error"), error=True)
+
+    def _on_workshop_download_failed(self, error_msg, parent):
+        self._workshop_importing = False
+        try:
+            if hasattr(parent, "set_importing"):
+                parent.set_importing(False)
+            show_info_bar(parent, error_msg, title=self.tr("Workshop Error"), error=True)
+        except RuntimeError:
+            show_info_bar(self.window(), error_msg, title=self.tr("Workshop Error"), error=True)
 
     def _preview_and_import_archive(self, archive_path, expected_team=None):
         try:
@@ -2784,35 +3104,10 @@ class CharacterCodeTab(CustomTab):
         if pixmap is not None and not pixmap.isNull():
             self.char_image_label.setPixmap(pixmap)
 
-    def _load_char_feature_index(self):
-        feature_index = {}
-        coco_path = Path("assets") / "coco_annotations.json"
-        if not coco_path.exists():
-            return feature_index
-        try:
-            data = json.loads(coco_path.read_text(encoding="utf-8"))
-            image_by_id = {image["id"]: image["file_name"] for image in data.get("images", [])}
-            category_by_id = {category["id"]: category["name"] for category in data.get("categories", [])}
-            for annotation in data.get("annotations", []):
-                name = category_by_id.get(annotation.get("category_id"))
-                image_name = image_by_id.get(annotation.get("image_id"))
-                bbox = annotation.get("bbox", [])
-                if name and image_name and len(bbox) == 4:
-                    feature_index[name] = (coco_path.parent / image_name, tuple(round(value) for value in bbox))
-        except Exception as e:
-            self.logger.error(f"load char feature image index failed: {e}")
-        return feature_index
-
     def _get_char_feature_image(self, label_name):
         if not label_name:
             return None
         return get_char_avatar_catalog().get_feature_pixmap(label_name, size=38)
-
-    @staticmethod
-    def _label_name(label):
-        if isinstance(label, tuple):
-            label = label[0]
-        return getattr(label, "value", label)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -2821,8 +3116,11 @@ class CharacterCodeTab(CustomTab):
         self._update_char_image()
 
     def hideEvent(self, event):
-        if self._has_unsaved_changes():
-            self._confirm_discard_changes()
+        # Ignore spontaneous hides (window minimize / desktop switch); only act on tab switches,
+        # and actually discard the buffer when the user confirms.
+        if not event.spontaneous() and self._has_unsaved_changes():
+            if self._confirm_discard_changes():
+                self._load_editor_code()
         super().hideEvent(event)
 
 # >>> ok-workshop extras (kept by the self-update merge)

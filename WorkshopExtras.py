@@ -15,10 +15,13 @@ import functools
 import json
 import re
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
+from urllib.parse import urlparse
 
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSplitter
 
 from ok import Logger
@@ -82,11 +85,77 @@ def _failure_message(error):
     return str(error)
 
 
+def _github_proxy_prefix():
+    """Read optional GitHub proxy prefix saved by ok_plugin_workshop if installed."""
+    try:
+        cfg_path = Path.cwd() / 'configs' / 'ok_plugin_workshop_settings.json'
+        if cfg_path.is_file():
+            data = json.loads(cfg_path.read_text(encoding='utf-8'))
+            prefix = str(data.get('github_proxy') or '').strip()
+            if prefix:
+                if not prefix.startswith(('http://', 'https://')):
+                    prefix = 'https://' + prefix
+                if not prefix.endswith('/'):
+                    prefix += '/'
+                return prefix
+    except Exception:
+        pass
+    return ''
+
+
+def _proxy_urls(url):
+    prefix = _github_proxy_prefix()
+    parsed = urlparse(url)
+    if prefix and parsed.scheme == 'https' and parsed.netloc.lower() in {'github.com', 'raw.githubusercontent.com'}:
+        return (prefix + url, url)
+    return (url,)
+
+
 def _fetch_text(url):
     from urllib.request import Request, urlopen
-    request = Request(url, headers={'User-Agent': f'ok-team-workshop/{plugin_version() or "0"}'})
-    with urlopen(request, timeout=20) as response:
-        return response.read().decode('utf-8', 'replace')
+    last_error = None
+    for req_url in _proxy_urls(url):
+        try:
+            request = Request(req_url, headers={'User-Agent': f'ok-team-workshop/{plugin_version() or "0"}'})
+            with urlopen(request, timeout=20) as response:
+                return response.read().decode('utf-8', 'replace')
+        except Exception as error:
+            last_error = error
+            continue
+    raise last_error or ValueError(f'Failed to fetch {url}')
+
+
+class _PreparedArchive:
+    def __init__(self, path, temp_dir):
+        self.path = str(path)
+        self._temp_dir = temp_dir
+
+    def close(self):
+        _remove_tree(self._temp_dir)
+
+
+def _download_asset(asset):
+    """Download release zip, trying ok_plugin_workshop's GitHub proxy first when configured."""
+    from ok.core.plugins import download_plugin
+    url = str(asset.get('url') or '').strip()
+    prefix = _github_proxy_prefix()
+    if prefix and url.startswith('https://github.com/'):
+        from urllib.request import Request, urlopen
+        temp_dir = Path(tempfile.mkdtemp(prefix='ok-workshop-dl-'))
+        target = temp_dir / Path(str(asset.get('name') or 'plugin.zip')).name
+        try:
+            request = Request(prefix + url, headers={'User-Agent': f'ok-team-workshop/{plugin_version() or "0"}'})
+            with urlopen(request, timeout=45) as response:
+                target.write_bytes(response.read())
+            return _PreparedArchive(target, temp_dir)
+        except Exception as error:
+            _remove_tree(temp_dir)
+            logger.warning(f'ok-workshop: proxied download failed, falling back to host downloader: {error}')
+    return download_plugin(asset)
+
+
+class _UpdateSignals(QObject):
+    done = Signal(str, bool)
 
 
 def _release_tags(text):
@@ -163,9 +232,13 @@ def attach(tab):
     row.addWidget(button, 1)
     row.addWidget(label)
     layout.addLayout(row)
-    button.clicked.connect(lambda: _start_update(tab, button, label))
+    signals = _UpdateSignals(tab)
+    signals.done.connect(lambda msg, is_err: _finish_update(tab, button, label, msg, is_err))
+    button.clicked.connect(lambda: _start_update(tab, button, label, signals))
     tab._ok_workshop_update_button = button
     tab._ok_workshop_update_label = label
+    tab._ok_workshop_update_signals = signals
+    tab._ok_workshop_updating = False
     _refresh(button, label)
 
 
@@ -191,42 +264,69 @@ def _toast(parent, message, error=False):
     show_toast(parent.window(), message, title='插件更新', tone='danger' if error else 'success')
 
 
-def _start_update(tab, button, label):
+def _start_update(tab, button, label, signals):
+    if getattr(tab, '_ok_workshop_updating', False):
+        return
+    tab._ok_workshop_updating = True
     button.setEnabled(False)
     button.setText('检查更新中…')
     label.setText(f'v{plugin_version()}')
+
+    def _worker():
+        try:
+            message = _check_and_stage()
+            is_error = False
+        except Exception as error:
+            logger.error('ok-workshop: plugin update failed', error)
+            message = f'更新失败：{_failure_message(error)}'
+            is_error = True
+        try:
+            signals.done.emit(message, is_error)
+        except RuntimeError:
+            pass
+
+    threading.Thread(target=_worker, name='ok_workshop_update', daemon=True).start()
+
+
+def _finish_update(tab, button, label, message, is_error):
+    tab._ok_workshop_updating = False
     try:
-        _check_and_stage(tab)
-    except Exception as error:
-        logger.error('ok-workshop: plugin update failed', error)
-        _toast(tab, f'更新失败：{_failure_message(error)}', error=True)
-    finally:
+        _toast(tab, message, error=is_error)
         _refresh(button, label)
+    except RuntimeError:
+        pass
 
 
-def _check_and_stage(tab):
+def _check_and_stage():
     from ok.core.plugin_staging import pending_plugin_changes, stage_plugin_update
-    from ok.core.plugins import (download_plugin, github_asset_source, plugin_update_assets,
-                                 read_plugin_source)
+    from ok.core.plugins import github_asset_source, plugin_update_assets, read_plugin_source
 
     if pending_plugin_changes().get(PLUGIN_NAMESPACE):
-        _toast(tab, '已有下载好的更新，重启 ok-ww 生效')
-        return
+        return '已有下载好的更新，重启 ok-ww 生效'
     version = plugin_version()
     asset = None
-    try:
-        assets = plugin_update_assets({'folder': str(PLUGIN_DIR), 'version': version})
-        asset = assets[0] if assets else None
-    except Exception as error:
-        source = read_plugin_source(PLUGIN_DIR) or {}
-        if not _is_rate_limited(error) or not source.get('repository'):
-            raise
-        logger.info('ok-workshop: releases API is rate limited, reading the release page instead')
-        asset = _fallback_asset(source['repository'], version)
+    source = read_plugin_source(PLUGIN_DIR) or {}
+    repository = source.get('repository') or FALLBACK_REPOSITORY
+    if _github_proxy_prefix():
+        # Prefer proxied public release pages when a GitHub proxy is configured.
+        try:
+            asset = _fallback_asset(repository, version)
+        except Exception as error:
+            logger.warning(f'ok-workshop: proxied release check failed, falling back to host API: {error}')
+            assets = plugin_update_assets({'folder': str(PLUGIN_DIR), 'version': version})
+            asset = assets[0] if assets else None
+    else:
+        try:
+            assets = plugin_update_assets({'folder': str(PLUGIN_DIR), 'version': version})
+            asset = assets[0] if assets else None
+        except Exception as error:
+            if not _is_rate_limited(error) or not source.get('repository'):
+                raise
+            logger.info('ok-workshop: releases API is rate limited, reading the release page instead')
+            asset = _fallback_asset(source['repository'], version)
     if asset is None:
-        _toast(tab, f'已是最新版本 v{version}')
-        return
-    prepared = download_plugin(asset)
+        return f'已是最新版本 v{version}'
+    prepared = _download_asset(asset)
     try:
         merged, work_dir = merge_local_build(Path(prepared.path), PLUGIN_DIR)
         try:
@@ -235,7 +335,7 @@ def _check_and_stage(tab):
             _remove_tree(work_dir)
     finally:
         prepared.close()
-    _toast(tab, f"已下载 {asset['tag']}，重启 ok-ww 后生效")
+    return f"已下载 {asset['tag']}，重启 ok-ww 后生效"
 
 
 def _remove_tree(path):
@@ -306,6 +406,8 @@ def merge_local_build(archive, plugin_dir):
     files['WorkshopTab.py'] = _inject(
         workshop.decode('utf-8'), compat_block, extras_block).encode('utf-8')
     for name in LOCAL_FILES:
+        if name in files:
+            continue
         path = plugin_dir / name
         if path.is_file():
             files[name] = path.read_bytes()

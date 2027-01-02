@@ -12,7 +12,11 @@ FILES = (
     "WorkshopTab.py", "TeamCodeCompat.py", "WorkshopExtras.py", "vendor/CustomCharLoader.py",
     "manifest.json", "README.md", "NOTICE.md", "LOCAL_PATCH.md", "LICENSE.txt", "CHANGELOG.md",
 )
-IMAGES = ("docs/images/workshop-list.webp", "docs/images/team-code.webp")
+IMAGES = (
+    "docs/images/workshop-list.webp",
+    "docs/images/workshop-detail.webp",
+    "docs/images/team-code.webp",
+)
 COMPAT_MARKERS = ("# >>> ok-workshop compatibility", "# >>> ok-workshop extras")
 
 
