@@ -61,9 +61,16 @@ _✨ OK-WW 队伍工坊插件 · 社区配队浏览 / 一键导入 / 角色代�
 
 ## 💿 安装
 
+### ⭐ 推荐方式：通过 OK-WW 插件工坊一键下载安装
+
+最省心的方式是使用统一管理器 **[OK-WW 插件工坊 (`ok-plugin-workshop`)](https://github.com/Ryshcyn/ok-plugin-workshop)**：
+
+1. 按 [ok-plugin-workshop](https://github.com/Ryshcyn/ok-plugin-workshop) 说明安装插件工坊（支持在线插件商店、GitHub 代理加速、一键更新与侧边栏收纳）。
+2. 打开 OK-WW 左侧 **「插件工坊」→「插件商店」**，找到 **「队伍工坊」** 一键下载安装，重启 OK-WW 即生效；后续可直接在插件工坊内统一更新。
+
 ### 懒人方式：AI Agent 一键安装（Antigravity / Claude Code / Cursor / Codex 等）
 
-如果你正在使用任意桌面/终端 AI Agent，直接把下面这段提示词复制发给它，即可自动找目录、拉取最新 Release 并完成解压校验（也可直接安装 [OK-WW 插件工坊](https://github.com/Ryshcyn/ok-plugin-workshop) 后在商店一键安装）：
+如果你正在使用任意桌面/终端 AI Agent，直接把下面这段提示词复制发给它，即可自动找目录、拉取最新 Release 并完成解压校验：
 
 ```text
 请帮我安装 OK-WW「队伍工坊」插件（https://github.com/Ryshcyn/ok-team-workshop）：
@@ -74,7 +81,7 @@ _✨ OK-WW 队伍工坊插件 · 社区配队浏览 / 一键导入 / 角色代�
 5. 校验 manifest.json 与 vendor/CustomCharLoader.py 完整后，提醒我重新启动 OK-WW 生效。
 ```
 
-### 推荐方式：手动安装（OK-WW v3.8.4+）
+### 手动安装（OK-WW v3.8.4+）
 
 OK-WW `v3.8.4` 起默认隐藏了左侧 **Plugins** 页，直接解压安装即可，无需额外依赖：
 
